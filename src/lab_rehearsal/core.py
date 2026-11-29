@@ -95,6 +95,10 @@ REQUIRED_KEYS_BY_OP: dict[str, frozenset[str]] = {
 TIPRACK_COORDS: tuple[str, ...] = tuple(
     f"tiprack:{row}{col}" for row in "ABCDEFGH" for col in range(1, 13)
 )
+PLATE_COORDS: tuple[str, ...] = tuple(
+    f"plate:{row}{col}" for row in "ABCDEFGH" for col in range(1, 13)
+)
+RES_COORDS: tuple[str, ...] = tuple(f"res:{col}" for col in range(1, 13))
 _TIPRACK_RE = re.compile(r"^tiprack(?:_[A-Za-z0-9_]+)?:[A-H](?:1[0-2]|[1-9])$")
 _TIPRACK_ROW_A_RE = re.compile(r"^(tiprack(?:_[A-Za-z0-9_]+)?):A(1[0-2]|[1-9])$")
 _PLATE_PREFIX_RE = re.compile(r"^plate(?:_[A-Za-z0-9_]+)?$")
@@ -109,17 +113,23 @@ _MINHASH_SEEDS: tuple[int, ...] = tuple(0x9E3779B1 * (i + 1) + 0x85EBCA77 for i 
 
 
 def _clean_vol(val: float) -> float:
-    if abs(val) <= VOL_EPS:
+    fval = val if type(val) is float else float(val)
+    if -VOL_EPS <= fval <= VOL_EPS:
         return 0.0
-    return round(float(val), 9)
+    return round(fval, 9)
 
 
 def _is_finite_number(val: Any) -> bool:
+    t = type(val)
+    if t is float:
+        return math.isfinite(val)
+    if t is int:
+        return True
     return not isinstance(val, bool) and isinstance(val, (int, float)) and math.isfinite(float(val))
 
 
 def _is_strict_int(val: Any) -> bool:
-    return not isinstance(val, bool) and isinstance(val, int)
+    return type(val) is int or (not isinstance(val, bool) and isinstance(val, int))
 
 
 def is_tenth_ul_exact(val: float, tol: float = 1e-6) -> bool:
@@ -234,67 +244,112 @@ DEFAULT_DECK_SPEC = DeckSpec()
 def new_deck(spec: DeckSpec = DEFAULT_DECK_SPEC) -> dict[str, Any]:
     """Initialize a fresh virtual deck with plates, reservoirs, waste, and tip rack(s)."""
     deck: dict[str, Any] = {}
+    start_map = spec.start
+    waste_locs = spec.waste_locs
+    frozen_locs = spec.frozen_locs
+    sealed_locs = spec.sealed_locs
+    has_frozen = bool(frozen_locs)
+    has_sealed = bool(sealed_locs)
+    req_decl = bool(spec.require_declared_start)
+    well_max_f = float(spec.well_max)
+    plate_dead_f = float(spec.plate_dead_vol)
+    res_max_f = float(spec.res_max)
+    res_dead_f = float(spec.res_dead_vol)
+
     if "plate" not in spec.containers:
-        for row in "ABCDEFGH":
-            for col in range(1, 13):
-                loc = f"plate:{row}{col}"
-                init_vol, init_liq = spec.start.get(loc, (0.0, None))
+        plate_frozen = has_frozen and ("plate" in frozen_locs)
+        plate_sealed = has_sealed and ("plate" in sealed_locs)
+        for loc in PLATE_COORDS:
+            init_entry = start_map.get(loc)
+            if init_entry is None:
+                deck[loc] = {
+                    "vol": 0.0,
+                    "max": well_max_f,
+                    "dead_vol": plate_dead_f,
+                    "role": "waste" if loc in waste_locs else "well",
+                    "liquids": set(),
+                    "amounts": {},
+                    "frozen": plate_frozen or (has_frozen and loc in frozen_locs),
+                    "sealed": plate_sealed or (has_sealed and loc in sealed_locs),
+                    "volume_known": not req_decl,
+                }
+            else:
+                init_vol, init_liq = init_entry
                 v = _clean_vol(float(init_vol))
+                has_liq = bool(init_liq and v > VOL_EPS)
                 deck[loc] = {
                     "vol": v,
-                    "max": float(spec.well_max),
-                    "dead_vol": float(spec.plate_dead_vol),
-                    "role": "waste" if loc in spec.waste_locs else "well",
-                    "liquids": {init_liq} if (init_liq and v > VOL_EPS) else set(),
-                    "amounts": {init_liq: v} if (init_liq and v > VOL_EPS) else {},
-                    "frozen": loc in spec.frozen_locs or "plate" in spec.frozen_locs,
-                    "sealed": loc in spec.sealed_locs or "plate" in spec.sealed_locs,
-                    "volume_known": (loc in spec.start) if spec.require_declared_start else True,
+                    "max": well_max_f,
+                    "dead_vol": plate_dead_f,
+                    "role": "waste" if loc in waste_locs else "well",
+                    "liquids": {init_liq} if has_liq else set(),
+                    "amounts": {init_liq: v} if has_liq else {},
+                    "frozen": plate_frozen or (has_frozen and loc in frozen_locs),
+                    "sealed": plate_sealed or (has_sealed and loc in sealed_locs),
+                    "volume_known": True,
                 }
     if "res" not in spec.containers:
-        for col in range(1, 13):
-            loc = f"res:{col}"
-            init_vol, init_liq = spec.start.get(loc, (0.0, None))
-            v = _clean_vol(float(init_vol))
-            if loc in spec.waste_locs:
-                role = "waste"
-            elif spec.require_declared_start and v <= VOL_EPS:
-                role = "well"
+        for loc in RES_COORDS:
+            init_entry = start_map.get(loc)
+            if init_entry is None:
+                role = "waste" if loc in waste_locs else ("well" if req_decl else "reagent")
+                deck[loc] = {
+                    "vol": 0.0,
+                    "max": res_max_f,
+                    "dead_vol": 0.0 if role != "reagent" else res_dead_f,
+                    "role": role,
+                    "liquids": set(),
+                    "amounts": {},
+                    "frozen": has_frozen and (loc in frozen_locs),
+                    "sealed": has_sealed and (loc in sealed_locs),
+                    "volume_known": not req_decl,
+                }
             else:
-                role = "reagent"
-            deck[loc] = {
-                "vol": v,
-                "max": float(spec.res_max),
-                "dead_vol": 0.0 if role != "reagent" else float(spec.res_dead_vol),
-                "role": role,
-                "liquids": {init_liq} if (init_liq and v > VOL_EPS) else set(),
-                "amounts": {init_liq: v} if (init_liq and v > VOL_EPS) else {},
-                "frozen": loc in spec.frozen_locs,
-                "sealed": loc in spec.sealed_locs,
-                "volume_known": (loc in spec.start) if spec.require_declared_start else True,
-            }
+                init_vol, init_liq = init_entry
+                v = _clean_vol(float(init_vol))
+                if loc in waste_locs:
+                    role = "waste"
+                elif req_decl and v <= VOL_EPS:
+                    role = "well"
+                else:
+                    role = "reagent"
+                has_liq = bool(init_liq and v > VOL_EPS)
+                deck[loc] = {
+                    "vol": v,
+                    "max": res_max_f,
+                    "dead_vol": 0.0 if role != "reagent" else res_dead_f,
+                    "role": role,
+                    "liquids": {init_liq} if has_liq else set(),
+                    "amounts": {init_liq: v} if has_liq else {},
+                    "frozen": has_frozen and (loc in frozen_locs),
+                    "sealed": has_sealed and (loc in sealed_locs),
+                    "volume_known": True,
+                }
     for prefix, cinfo in sorted(spec.containers.items()):
-        w_max = float(cinfo.get("well_max", spec.well_max))
+        w_max = float(cinfo.get("well_max", well_max_f))
         d_vol = float(cinfo.get("dead_vol", 0.0))
         base_role = str(cinfo.get("role", "well"))
         wells_seq = cinfo.get("wells", ())
+        pref_frozen = has_frozen and (prefix in frozen_locs)
+        pref_sealed = has_sealed and (prefix in sealed_locs)
         for wname in wells_seq:
             loc = f"{prefix}:{wname}"
-            init_vol, init_liq = spec.start.get(loc, (0.0, None))
+            init_vol, init_liq = start_map.get(loc, (0.0, None))
             v = _clean_vol(float(init_vol))
-            role = "waste" if loc in spec.waste_locs else base_role
+            role = "waste" if loc in waste_locs else base_role
+            has_liq = bool(init_liq and v > VOL_EPS)
             deck[loc] = {
                 "vol": v,
                 "max": w_max,
                 "dead_vol": 0.0 if role == "waste" else d_vol,
                 "role": role,
-                "liquids": {init_liq} if (init_liq and v > VOL_EPS) else set(),
-                "amounts": {init_liq: v} if (init_liq and v > VOL_EPS) else {},
-                "frozen": loc in spec.frozen_locs or prefix in spec.frozen_locs,
-                "sealed": loc in spec.sealed_locs or prefix in spec.sealed_locs,
-                "volume_known": (loc in spec.start) if spec.require_declared_start else True,
+                "liquids": {init_liq} if has_liq else set(),
+                "amounts": {init_liq: v} if has_liq else {},
+                "frozen": pref_frozen or (has_frozen and loc in frozen_locs),
+                "sealed": pref_sealed or (has_sealed and loc in sealed_locs),
+                "volume_known": (loc in start_map) if req_decl else True,
             }
-    for wloc in sorted(spec.waste_locs):
+    for wloc in sorted(waste_locs):
         if wloc not in deck:
             deck[wloc] = {
                 "vol": 0.0,
@@ -303,13 +358,16 @@ def new_deck(spec: DeckSpec = DEFAULT_DECK_SPEC) -> dict[str, Any]:
                 "role": "waste",
                 "liquids": set(),
                 "amounts": {},
-                "frozen": wloc in spec.frozen_locs,
-                "sealed": wloc in spec.sealed_locs,
+                "frozen": has_frozen and (wloc in frozen_locs),
+                "sealed": has_sealed and (wloc in sealed_locs),
                 "volume_known": True,
             }
-    tiprack: dict[str, bool] = {}
-    for idx, coord in enumerate(TIPRACK_COORDS):
-        tiprack[coord] = idx < spec.tip_rack
+    if spec.tip_rack >= 96:
+        tiprack: dict[str, bool] = dict.fromkeys(TIPRACK_COORDS, True)
+    elif spec.tip_rack <= 0:
+        tiprack = dict.fromkeys(TIPRACK_COORDS, False)
+    else:
+        tiprack = {coord: (idx < spec.tip_rack) for idx, coord in enumerate(TIPRACK_COORDS)}
     for tp in spec.tipracks:
         if tp == "tiprack":
             continue
@@ -1079,12 +1137,13 @@ def _validate_step_schema(step: dict[str, Any]) -> str | None:
 
     allowed = ALLOWED_KEYS_BY_OP[op]
     required = REQUIRED_KEYS_BY_OP[op]
-    extra = sorted(set(step.keys()) - allowed)
-    if extra:
-        return f"unexpected key(s) {extra} for op '{op}'"
-    missing = sorted(required - set(step.keys()))
-    if missing:
-        return f"missing required key(s) {missing} for op '{op}'"
+    if not (required.issubset(step) and allowed.issuperset(step)):
+        extra = sorted(set(step.keys()) - allowed)
+        if extra:
+            return f"unexpected key(s) {extra} for op '{op}'"
+        missing = sorted(required - set(step.keys()))
+        if missing:
+            return f"missing required key(s) {missing} for op '{op}'"
 
     if "channels" in step:
         ch = step["channels"]
@@ -1097,30 +1156,31 @@ def _validate_step_schema(step: dict[str, Any]) -> str | None:
             return f"'pipette' must be a non-empty string, got {pip!r}"
 
     if op in LIQUID_OPS:
-        if not isinstance(step.get("loc"), str) or not step["loc"].strip():
-            return f"'loc' must be a non-empty string for op '{op}'"
+        loc_val = step.get("loc")
+        if type(loc_val) is not str or not loc_val or not loc_val.strip():
+            if not isinstance(loc_val, str) or not loc_val.strip():
+                return f"'loc' must be a non-empty string for op '{op}'"
         raw_vol = step.get("vol")
         if not _is_finite_number(raw_vol):
             return f"invalid volume {raw_vol!r} (must be a finite number)"
 
-    if op in THERMAL_STATE_OPS:
+    elif op in THERMAL_STATE_OPS:
         if not isinstance(step.get("loc"), str) or not step["loc"].strip():
             return f"'loc' must be a non-empty string for op '{op}'"
+        if op == "incubate":
+            raw_temp = step.get("temp_c")
+            raw_dur = step.get("duration_s")
+            if not _is_finite_number(raw_temp):
+                return f"invalid temp_c {raw_temp!r} (must be a finite number)"
+            if not _is_finite_number(raw_dur):
+                return f"invalid duration_s {raw_dur!r} (must be a finite number)"
 
-    if op == "incubate":
-        raw_temp = step.get("temp_c")
-        raw_dur = step.get("duration_s")
-        if not _is_finite_number(raw_temp):
-            return f"invalid temp_c {raw_temp!r} (must be a finite number)"
-        if not _is_finite_number(raw_dur):
-            return f"invalid duration_s {raw_dur!r} (must be a finite number)"
-
-    if op == "pick_up_tip" and "loc" in step:
+    elif op == "pick_up_tip" and "loc" in step:
         loc = step["loc"]
         if not isinstance(loc, str) or not _TIPRACK_RE.match(loc):
             return f"invalid tiprack coordinate {loc!r} (expected tiprack:A1..H12)"
 
-    if op == "drop_tip" and "allow_wet_drop" in step:
+    elif op == "drop_tip" and "allow_wet_drop" in step:
         if not isinstance(step["allow_wet_drop"], bool):
             return f"'allow_wet_drop' must be a boolean, got {step['allow_wet_drop']!r}"
 
@@ -1128,7 +1188,7 @@ def _validate_step_schema(step: dict[str, Any]) -> str | None:
         if not isinstance(step["air_dispense"], bool):
             return f"'air_dispense' must be a boolean, got {step['air_dispense']!r}"
 
-    if op == "mix" and "reps" in step:
+    elif op == "mix" and "reps" in step:
         reps = step["reps"]
         if not _is_strict_int(reps) or not (1 <= reps <= 100):
             return f"invalid mix reps {reps!r} (must be integer in 1..100)"
@@ -1139,10 +1199,11 @@ def _validate_step_schema(step: dict[str, Any]) -> str | None:
 def _resolve_step_pipette(step: Mapping[str, Any], spec: DeckSpec) -> tuple[float, float, int]:
     """Return `(pip_min, pip_max, channels)` active for `step`."""
     pip_min, pip_max, channels = float(spec.pip_min), float(spec.pip_max), int(spec.channels)
-    mount = step.get("pipette")
-    if isinstance(mount, str) and mount in spec.pipettes:
-        p_cfg = spec.pipettes[mount]
-        pip_min, pip_max, channels = float(p_cfg[0]), float(p_cfg[1]), int(p_cfg[2])
+    if spec.pipettes and "pipette" in step:
+        mount = step["pipette"]
+        if isinstance(mount, str) and mount in spec.pipettes:
+            p_cfg = spec.pipettes[mount]
+            pip_min, pip_max, channels = float(p_cfg[0]), float(p_cfg[1]), int(p_cfg[2])
     if "channels" in step and _is_strict_int(step["channels"]):
         channels = int(step["channels"])
     return pip_min, pip_max, channels
@@ -1157,6 +1218,24 @@ def _fresh_nozzle() -> dict[str, Any]:
         "last_conc": {},
         "had_unknown_aspirate": False,
     }
+
+
+def _reset_nozzles(nozzles: list[dict[str, Any]], count: int) -> None:
+    """Reset the first `count` nozzle state dicts in-place without reallocating."""
+    while len(nozzles) < count:
+        nozzles.append(_fresh_nozzle())
+    for idx in range(count):
+        nz = nozzles[idx]
+        nz["content"] = 0.0
+        if nz["pip_amounts"]:
+            nz["pip_amounts"].clear()
+        if nz["touched"]:
+            nz["touched"].clear()
+        if nz["touched_snapshots"]:
+            nz["touched_snapshots"].clear()
+        if nz["last_conc"]:
+            nz["last_conc"].clear()
+        nz["had_unknown_aspirate"] = False
 
 
 def _apply_open_well_evaporation(
@@ -1240,7 +1319,8 @@ def rehearse(
     tiprack: dict[str, bool] = active_deck.setdefault(
         "_tiprack", {c: (idx < active_spec.tip_rack) for idx, c in enumerate(TIPRACK_COORDS)}
     )
-    initial_tips_left = sum(1 for v in tiprack.values() if v)
+    initial_tips_left = int(sum(tiprack.values()))
+    tips_left = initial_tips_left
 
     if not isinstance(steps, list):
         end_summary = {
@@ -1253,26 +1333,31 @@ def rehearse(
         }
         return [], end_summary
 
-    mounts: dict[str, dict[str, Any]] = {
-        "_default": {
-            "tip": False,
-            "mounted_channels": 0,
-            "nozzles": [_fresh_nozzle() for _ in range(8)],
-        }
+    default_mount: dict[str, Any] = {
+        "tip": False,
+        "mounted_channels": 0,
+        "nozzles": [_fresh_nozzle()],
     }
-    all_tiprack_prefixes: tuple[str, ...] = ("tiprack",) + tuple(
-        tp for tp in active_spec.tipracks if tp != "tiprack"
-    )
-    all_tiprack_coords: tuple[str, ...] = tuple(
-        f"{tp}:{row}{col}"
-        for tp in all_tiprack_prefixes
-        for row in "ABCDEFGH"
-        for col in range(1, 13)
-    )
+    mounts: dict[str, dict[str, Any]] = {"_default": default_mount}
+    if active_spec.tipracks:
+        all_tiprack_prefixes: tuple[str, ...] = ("tiprack",) + tuple(
+            tp for tp in active_spec.tipracks if tp != "tiprack"
+        )
+        all_tiprack_coords: tuple[str, ...] = tuple(
+            f"{tp}:{row}{col}"
+            for tp in all_tiprack_prefixes
+            for row in "ABCDEFGH"
+            for col in range(1, 13)
+        )
+    else:
+        all_tiprack_prefixes = ("tiprack",)
+        all_tiprack_coords = TIPRACK_COORDS
+    next_1ch_idx = 0
+    n_tiprack_coords = len(all_tiprack_coords)
     trace: list[dict[str, Any]] = []
 
     for i, step in enumerate(steps, 1):
-        if not isinstance(step, dict):
+        if type(step) is not dict and not isinstance(step, dict):
             any_t = any(bool(ms["tip"]) for ms in mounts.values())
             trace.append(
                 {
@@ -1288,20 +1373,23 @@ def rehearse(
             )
             continue
 
-        raw_pip_mount = step.get("pipette")
-        mount_key = (
-            raw_pip_mount.strip()
-            if isinstance(raw_pip_mount, str) and raw_pip_mount.strip()
-            else "_default"
-        )
-        mstate = mounts.setdefault(
-            mount_key,
-            {
-                "tip": False,
-                "mounted_channels": 0,
-                "nozzles": [_fresh_nozzle() for _ in range(8)],
-            },
-        )
+        if "pipette" in step:
+            raw_pip_mount = step["pipette"]
+            mount_key = (
+                raw_pip_mount.strip()
+                if isinstance(raw_pip_mount, str) and raw_pip_mount.strip()
+                else "_default"
+            )
+            mstate = mounts.get(mount_key)
+            if mstate is None:
+                mstate = {
+                    "tip": False,
+                    "mounted_channels": 0,
+                    "nozzles": [_fresh_nozzle()],
+                }
+                mounts[mount_key] = mstate
+        else:
+            mstate = default_mount
         tip = bool(mstate["tip"])
         mounted_channels = int(mstate["mounted_channels"])
         nozzles: list[dict[str, Any]] = mstate["nozzles"]
@@ -1311,15 +1399,18 @@ def rehearse(
         schema_err = _validate_step_schema(step)
         pip_min, pip_max, step_channels = _resolve_step_pipette(step, active_spec)
 
-        raw_vol = step.get("vol", 0.0)
-        if _is_finite_number(raw_vol):
-            vol = _clean_vol(float(raw_vol))
+        if "vol" in step:
+            raw_vol = step["vol"]
+            if _is_finite_number(raw_vol):
+                vol = _clean_vol(float(raw_vol))
+            else:
+                vol = 0.0
+                if op in LIQUID_OPS and schema_err is None:
+                    schema_err = f"invalid volume {raw_vol!r} (must be a finite number)"
         else:
             vol = 0.0
-            if op in LIQUID_OPS and schema_err is None:
-                schema_err = f"invalid volume {raw_vol!r} (must be a finite number)"
 
-        is_known_op = isinstance(op, str) and op in KNOWN_OPS
+        is_known_op = type(op) is str and op in KNOWN_OPS
         is_known_loc = True
         well: dict[str, Any] | None = None
         if op in LIQUID_OPS:
@@ -1358,7 +1449,6 @@ def rehearse(
                     )
 
         known = is_known_op and is_known_loc
-        tips_left = sum(1 for v in tiprack.values() if v)
 
         fact: dict[str, Any] = {
             "i": i,
@@ -1388,18 +1478,23 @@ def rehearse(
                     fact["slot_has_tip"] = slot_has_tip
                     if not tip and slot_has_tip:
                         tiprack[loc] = False
+                        tips_left -= 1
                         mstate["tip"] = True
                         mstate["mounted_channels"] = 1
-                        mstate["nozzles"] = [_fresh_nozzle() for _ in range(8)]
+                        _reset_nozzles(nozzles, 1)
                 else:
-                    next_slot = next((k for k in all_tiprack_coords if tiprack.get(k, False)), None)
+                    while next_1ch_idx < n_tiprack_coords and not tiprack.get(all_tiprack_coords[next_1ch_idx], False):
+                        next_1ch_idx += 1
+                    next_slot = all_tiprack_coords[next_1ch_idx] if next_1ch_idx < n_tiprack_coords else None
                     fact["tip_slot"] = next_slot
                     fact["slot_has_tip"] = next_slot is not None
                     if not tip and next_slot is not None:
                         tiprack[next_slot] = False
+                        next_1ch_idx += 1
+                        tips_left -= 1
                         mstate["tip"] = True
                         mstate["mounted_channels"] = 1
-                        mstate["nozzles"] = [_fresh_nozzle() for _ in range(8)]
+                        _reset_nozzles(nozzles, 1)
             else:
                 # 8-channel manifold pickup across rows A..H of a single column on target tiprack
                 if loc is not None:
@@ -1420,9 +1515,10 @@ def rehearse(
                         if not tip and slot_has_tip:
                             for s_coord in col_slots:
                                 tiprack[s_coord] = False
+                            tips_left -= 8
                             mstate["tip"] = True
                             mstate["mounted_channels"] = 8
-                            mstate["nozzles"] = [_fresh_nozzle() for _ in range(8)]
+                            _reset_nozzles(nozzles, 8)
                 else:
                     chosen_pref: str | None = None
                     chosen_col: int | None = None
@@ -1440,22 +1536,23 @@ def rehearse(
                         if not tip:
                             for r in "ABCDEFGH":
                                 tiprack[f"{chosen_pref}:{r}{chosen_col}"] = False
+                            tips_left -= 8
                             mstate["tip"] = True
                             mstate["mounted_channels"] = 8
-                            mstate["nozzles"] = [_fresh_nozzle() for _ in range(8)]
+                            _reset_nozzles(nozzles, 8)
                     else:
                         fact["tip_slot"] = None
                         fact["slot_has_tip"] = False
                         fact["no_full_column"] = True
 
         elif op == "drop_tip":
-            active_n = max(1, mounted_channels)
+            active_n = min(len(nozzles), max(1, mounted_channels))
             max_in_pip = max(float(nozzles[idx]["content"]) for idx in range(active_n))
             fact["in_pipette"] = max_in_pip
             fact["allow_wet_drop"] = bool(step.get("allow_wet_drop", False))
             mstate["tip"] = False
             mstate["mounted_channels"] = 0
-            mstate["nozzles"] = [_fresh_nozzle() for _ in range(8)]
+            _reset_nozzles(nozzles, active_n)
 
         elif op in THERMAL_STATE_OPS:
             target_wells: list[tuple[str, dict[str, Any]]]
@@ -1517,9 +1614,9 @@ def rehearse(
                 touched=set(n0["touched"]),
                 liquids=set(well["liquids"]),
                 pipette_liquids=set(n0["pip_amounts"].keys()),
-                touched_snapshots=[dict(s) for s in n0["touched_snapshots"]],
+                touched_snapshots=list(n0["touched_snapshots"]),
                 last_conc=dict(n0["last_conc"]),
-                target_conc=dict(target_conc),
+                target_conc=target_conc,
             )
             if op in ("aspirate", "mix") and well["role"] != "waste" and not bool(well.get("volume_known", True)):
                 fact["start_volume_unknown"] = True
@@ -1606,6 +1703,8 @@ def rehearse(
 
         else:
             # 8-channel manifold liquid operation across rows A..H or shared trough
+            while len(nozzles) < 8:
+                nozzles.append(_fresh_nozzle())
             assert isinstance(loc, str)
             if tip and mounted_channels not in (0, 8):
                 fact["channel_mismatch"] = (mounted_channels, 8)
@@ -1883,14 +1982,21 @@ def rehearse(
 
             fact["nozzle_facts"] = nozzle_facts
 
-    final_tips_left = sum(1 for v in tiprack.values() if v)
-    plate = {
-        k: v["vol"]
-        for k, v in active_deck.items()
-        if isinstance(k, str)
-        and (k.startswith("plate:") or k.startswith("plate_"))
-        and v["vol"] > VOL_EPS
-    }
+    final_tips_left = tips_left
+    if not active_spec.containers:
+        plate = {
+            k: active_deck[k]["vol"]
+            for k in PLATE_COORDS
+            if k in active_deck and active_deck[k]["vol"] > VOL_EPS
+        }
+    else:
+        plate = {
+            k: v["vol"]
+            for k, v in active_deck.items()
+            if isinstance(k, str)
+            and (k.startswith("plate:") or k.startswith("plate_"))
+            and v["vol"] > VOL_EPS
+        }
     any_tip_on = any(bool(ms["tip"]) for ms in mounts.values())
     return trace, {
         "tip_on": any_tip_on,
@@ -2130,10 +2236,18 @@ def no_tip_reuse(f: Mapping[str, Any]) -> str | None:
                 return msg
         return None
 
-    spec: DeckSpec = f.get("spec", DEFAULT_DECK_SPEC)
-    diluents_lc = {d.lower() for d in spec.diluents}
+    op = f["op"]
+    if op not in LIQUID_OPS:
+        return None
 
-    if f["op"] in ("aspirate", "mix"):
+    spec: DeckSpec = f.get("spec", DEFAULT_DECK_SPEC)
+    diluents_lc = (
+        DEFAULT_DILUENTS
+        if spec.diluents is DEFAULT_DILUENTS
+        else {d.lower() for d in spec.diluents}
+    )
+
+    if op in ("aspirate", "mix"):
         foreign = f["touched"] - f["liquids"]
         if foreign:
             return (
@@ -2141,31 +2255,33 @@ def no_tip_reuse(f: Mapping[str, Any]) -> str | None:
                 f"containing {sorted(f['liquids'])}"
             )
         target_conc: Mapping[str, float] = f.get("target_conc", {})
+        tol_mult = 1.0 + CONC_TOL
         for snap in f.get("touched_snapshots", ()):
             for r_name, prev_c in snap.items():
-                if r_name.lower() in diluents_lc:
+                if r_name in diluents_lc or r_name.lower() in diluents_lc:
                     continue
                 curr_c = float(target_conc.get(r_name, 0.0))
-                if curr_c > prev_c * (1.0 + CONC_TOL) + VOL_EPS:
+                if curr_c > prev_c * tol_mult + VOL_EPS:
                     return (
                         f"tip diluted to {r_name}={prev_c:.4g} re-entered "
                         f"higher-concentration {f['loc']} ({r_name}={curr_c:.4g})"
                     )
         last_conc: Mapping[str, float] = f.get("last_conc", {})
         for r_name, tip_c in last_conc.items():
-            if r_name.lower() in diluents_lc:
+            if r_name in diluents_lc or r_name.lower() in diluents_lc:
                 continue
             curr_c = float(target_conc.get(r_name, 0.0))
-            if tip_c > curr_c * (1.0 + CONC_TOL) + VOL_EPS:
+            if tip_c > curr_c * tol_mult + VOL_EPS:
                 return (
                     f"tip carrying higher concentration {r_name}={tip_c:.4g} "
                     f"reused in {f['loc']} ({r_name}={curr_c:.4g})"
                 )
 
-    elif f["op"] == "dispense" and not f.get("air_dispense", False):
-        if f.get("role") == "waste":
+    elif op == "dispense" and not f.get("air_dispense", False):
+        role = f.get("role")
+        if role == "waste":
             return None
-        if f.get("role") == "reagent":
+        if role == "reagent":
             foreign_stock = (f["touched"] | f.get("pipette_liquids", set())) - f["liquids"]
             if foreign_stock:
                 return (
@@ -2198,6 +2314,51 @@ STEP_RULES = [
     thaw_requires_frozen,
     no_tip_reuse,
 ]
+_DEFAULT_STEP_RULES_TUPLE = tuple(STEP_RULES)
+_STEP_RULES_BY_OP: dict[str, tuple[Callable[[Mapping[str, Any]], str | None], ...]] = {
+    "pick_up_tip": (tip_present,),
+    "drop_tip": (tip_present,),
+    "aspirate": (
+        volume_in_range,
+        tenth_ul_grid,
+        unknown_start_volume,
+        enough_liquid,
+        tip_present,
+        no_aspirate_from_waste,
+        thawed_before_pipetting,
+        unsealed_before_pipetting,
+        no_tip_reuse,
+    ),
+    "mix": (
+        volume_in_range,
+        tenth_ul_grid,
+        unknown_start_volume,
+        enough_liquid,
+        tip_present,
+        no_aspirate_from_waste,
+        thawed_before_pipetting,
+        unsealed_before_pipetting,
+        no_tip_reuse,
+    ),
+    "dispense": (
+        volume_in_range,
+        tenth_ul_grid,
+        no_overfill,
+        unknown_start_volume,
+        enough_liquid,
+        tip_present,
+        thawed_before_pipetting,
+        unsealed_before_pipetting,
+        no_tip_reuse,
+    ),
+    "incubate": (
+        thawed_before_pipetting,
+        incubate_temp_duration_bounds,
+        high_temp_requires_seal,
+    ),
+    "seal": (not_already_sealed,),
+    "thaw": (thaw_requires_frozen,),
+}
 
 
 def verify(
@@ -2213,6 +2374,7 @@ def verify(
         violations.append(Violation(0, "empty_protocol", "protocol must contain at least 1 step"))
         return False, violations
 
+    use_op_dispatch = tuple(STEP_RULES) == _DEFAULT_STEP_RULES_TUPLE
     checked = 0
     for f in trace:
         if not f["known"]:
@@ -2220,11 +2382,12 @@ def verify(
                 Violation(f["i"], "known_step", f"unknown op/location {f['op']} {f['loc']}")
             )
             continue
-        s_err = schema_valid(f)
+        s_err = f.get("schema_error")
         if s_err:
             violations.append(Violation(f["i"], "schema_valid", s_err))
             continue
-        for rule in STEP_RULES:
+        active_rules = _STEP_RULES_BY_OP.get(f["op"], STEP_RULES) if use_op_dispatch else STEP_RULES
+        for rule in active_rules:
             msg = rule(f)
             if msg:
                 violations.append(Violation(f["i"], rule.__name__, msg))

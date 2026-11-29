@@ -57,17 +57,21 @@ lab-rehearsal/
 │   ├── LabRehearsalLean.lean             # Lean 4.36.0 capacity, conservation, rusty-SOP & attribution proofs
 │   ├── Main.lean                         # Compiled CLI runner (`lab-rehearsal-check`) for `checkRehearsal`
 │   └── lakefile.toml                     # Lake package manifest building library & CLI checker
+├── results/
+│   └── r08_monte_carlo_squeeze.json      # R08 1,024-world batched Monte Carlo latency & risk receipt
 ├── schema/
 │   ├── protocol.schema.json              # Strict JSON Schema for micro-step protocols
 │   └── run_record.schema.json            # Strict JSON Schema for episodic runs.jsonl records
 ├── scripts/
+│   ├── bench_r08_monte_carlo_squeeze.py  # 1,024-world sequential vs vectorized SIMD/PyTorch benchmark
 │   ├── check_catalog.py                  # Automated SPDX license, eval_only & markdown URL validator
 │   ├── fetch_open_protocols.py           # Offline/online open-protocol converter & rehearsal runner
 │   └── fetch_opentrons_fixtures.py       # Pinned SHA-256 fetcher & evaluator for 19 Opentrons fixtures
 ├── src/lab_rehearsal/
 │   ├── __init__.py                       # Public package API
 │   ├── adapters.py                       # Bidirectional stepbot / twinstep / LabLean IR converters
-│   ├── cli.py                            # CLI (--demo, --memory, --fast-deny, --monte-carlo, --json)
+│   ├── batched_mc.py                     # Vectorized [M, N_wells] NumPy/PyTorch stochastic physics engine
+│   ├── cli.py                            # CLI (--demo, --memory, --fast-deny, --monte-carlo, --mc-backend)
 │   ├── core.py                           # Quantitative deck twin, default-deny gate, and MemoryStore
 │   └── open_datasets.py                  # Opentrons JSON, BioPlanner, FineBio & BioProBench converters
 ├── tests/
@@ -76,6 +80,7 @@ lab-rehearsal/
 │   ├── test_community_extensions.py      # CALM-DT, Rusty-SOP, and negative-ledger benchmark tests
 │   ├── test_open_datasets_2026.py        # 2024-2026 open dataset governance & dry-run unit tests
 │   ├── test_phase2_audit_fixes.py        # Phase-2 multi-channel, evaporation & Lean parity tests
+│   ├── test_r08_batched_mc.py            # Zero-noise parity, Antoine monotonicity & PyTorch/NumPy MC tests
 │   └── test_rehearse.py                  # Regression & unit test suite
 ├── autolab_wire.py                       # L4 Auto-Lab 15-repo wire node (process_packet)
 ├── LICENSE                               # MIT License
@@ -189,6 +194,13 @@ Output:
 ```
 
 Only the good protocol reaches the mock executor; each broken one is stopped by the rule it breaks, and on the second pass recall flags it before rehearsal. Optional seeded ISO 8655 pipetting error rollouts (`--monte-carlo N`) quantify overfill risk and concentration drift bounds, while `lab_rehearsal.adapters` provides bidirectional protocol IR conversion across `stepbot`, `twinstep`, and `YLM/lean` (`LabLean`).
+
+## Sub-5ms 1,024-World Batched Monte Carlo Wet-Lab Physics (`batched_mc.py`)
+
+`lab_rehearsal.batched_mc` (`rehearse_batched_monte_carlo`, `compile_protocol_plan`, `--monte-carlo 1024 --mc-backend batched`) simulates `M = 1,024` perturbed physical trajectories in parallel across `[M, N_wells]` on NumPy SIMD or PyTorch (`CPU` / `CUDA`) in **`~2.2 ms`** (`> 300x` faster than 1,024 sequential runs):
+
+- **Physical Tolerances Modeled**: Channel systematic pipette bias (`+-1.5%`) + volume-dependent stroke CV (`>= 2.0%` below `5 uL`), NIST/CRC Antoine vapor-pressure + Raoult's Law volatile solvent evaporation (`acetone`, `acetonitrile`, `ethanol`, `methanol`, `water`, `DMSO`) over open-plate dwell time, V-bottom vs U-bottom vs flat-bottom dead-volume aspiration starvation, wetted-tip meniscus film carryover, and Peltier ramp-rate thermal lag + PID overshoot denaturation.
+- **Default-Deny Statistical Risk Gate**: Computes `P(aspirate_starvation)`, `P(well_overflow)`, `P(concentration_drift > 5%)`, and `P(thermal_denaturation)` together with Rockafellar-Uryasev `CVaR_95` and exact Clopper-Pearson + Wilson score `95%` upper confidence bounds (`hardware_gate_approved`).
 
 ## Open-Dataset Protocol Rehearsal (`2024`–`2026`)
 

@@ -16,6 +16,11 @@ dev = [
     "pytest>=8.0",
     "jsonschema>=4.20",
     "PyYAML>=6.0",
+    "numpy>=1.24",
+]
+gpu = [
+    "numpy>=1.24",
+    "torch>=2.0",
 ]
 
 [project.scripts]
