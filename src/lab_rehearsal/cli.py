@@ -10,6 +10,7 @@ import tempfile
 from typing import Any, Sequence
 
 from .adapters import from_lablean, from_stepbot, from_twinstep
+from .batched_mc import rehearse_batched_monte_carlo
 from .open_datasets import convert_open_protocol
 from .core import (
     DEFAULT_DECK_SPEC,
@@ -205,6 +206,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run N seeded stochastic pipetting rollouts in addition to deterministic verification.",
     )
     parser.add_argument(
+        "--mc-backend",
+        choices=("scalar", "batched", "numpy", "torch"),
+        default="scalar",
+        help="Monte Carlo execution backend ('scalar' legacy or vectorized 'batched'/'numpy'/'torch').",
+    )
+    parser.add_argument(
+        "--mc-device",
+        default="cpu",
+        help="Device for vectorized --mc-backend torch/batched (e.g. 'cpu' or 'cuda').",
+    )
+    parser.add_argument(
         "--seed",
         type=int,
         default=42,
@@ -281,12 +293,23 @@ def main(argv: Sequence[str] | None = None, *, default_demo_dir: Path | None = N
 
         mc_report = None
         if args.monte_carlo > 0 and isinstance(steps, list):
-            mc_report = rehearse_monte_carlo(
-                steps,
-                n_rollouts=args.monte_carlo,
-                seed=args.seed,
-                spec=file_spec,
-            )
+            if args.mc_backend == "scalar":
+                mc_report = rehearse_monte_carlo(
+                    steps,
+                    n_rollouts=args.monte_carlo,
+                    seed=args.seed,
+                    spec=file_spec,
+                )
+            else:
+                b_mode = "auto" if args.mc_backend == "batched" else args.mc_backend
+                mc_report = rehearse_batched_monte_carlo(
+                    steps,
+                    n_worlds=args.monte_carlo,
+                    seed=args.seed,
+                    spec=file_spec,
+                    backend=b_mode,  # type: ignore[arg-type]
+                    device=args.mc_device,
+                )
 
         if args.json:
             json_results.append(

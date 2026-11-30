@@ -1,0 +1,242 @@
+{
+  "round": "R08",
+  "repo": "lab-rehearsal",
+  "layer": "L4",
+  "benchmark": "batched_1024_world_monte_carlo_wet_lab_physics_squeeze",
+  "n_worlds": 1024,
+  "target_latency_ms": 5.0,
+  "target_met_sub_5ms": true,
+  "environment": {
+    "python_version": "3.13.13",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "processor": "AMD64 Family 26 Model 96 Stepping 0, AuthenticAMD",
+    "numpy_version": "2.4.6",
+    "torch_version": "2.15.0+cpu",
+    "cuda_available": false
+  },
+  "before_vs_after_serial_dilution_43step": {
+    "pre_r08_origin_main_1024x_rehearse_verify_ms": 813.78,
+    "pre_r08_origin_main_1024_mc_ms": 760.34,
+    "r08_optimized_scalar_1024x_rehearse_verify": {
+      "mean_ms": 455.4989,
+      "p50_ms": 452.4191,
+      "p99_ms": 475.8297,
+      "min_ms": 446.9489
+    },
+    "r08_optimized_scalar_1024_mc": {
+      "mean_ms": 450.0741,
+      "p50_ms": 444.5115,
+      "p99_ms": 470.9811,
+      "min_ms": 443.4344
+    },
+    "r08_batched_numpy_float32_precompiled": {
+      "mean_ms": 2.1256,
+      "p50_ms": 2.1032,
+      "p99_ms": 2.4114,
+      "min_ms": 2.0693
+    },
+    "r08_batched_numpy_float64_precompiled": {
+      "mean_ms": 2.2279,
+      "p50_ms": 2.1996,
+      "p99_ms": 2.594,
+      "min_ms": 2.1438
+    },
+    "r08_batched_numpy_float32_warm_e2e": {
+      "mean_ms": 2.16,
+      "p50_ms": 2.1265,
+      "p99_ms": 2.5042,
+      "min_ms": 2.091
+    },
+    "r08_batched_numpy_float32_cold_uncached_e2e": {
+      "mean_ms": 2.8829,
+      "p50_ms": 2.8415,
+      "p99_ms": 3.3238,
+      "min_ms": 2.7872
+    },
+    "r08_batched_torch": {
+      "cpu_float32": {
+        "mean_ms": 6.8801,
+        "p50_ms": 6.6378,
+        "p99_ms": 9.0066,
+        "min_ms": 5.8449
+      }
+    },
+    "scalar_core_hotpath_speedup_x": 1.8,
+    "speedup_vs_origin_main_numpy_f32_x": 361.52,
+    "speedup_vs_origin_main_numpy_f64_x": 345.67,
+    "speedup_vs_optimized_scalar_numpy_f32_x": 211.35,
+    "speedup_vs_optimized_scalar_numpy_f64_x": 202.09,
+    "throughput_worlds_per_sec_numpy_f32": 486877.1
+  },
+  "v_bottom_vs_flat_bottom_starvation_gate": {
+    "deterministic_core_approved": true,
+    "v_bottom": {
+      "p_aspirate_starvation": 0.0,
+      "clopper_pearson_95_ucb": 0.002921,
+      "hardware_gate_approved": true
+    },
+    "flat_bottom": {
+      "p_aspirate_starvation": 0.874023,
+      "clopper_pearson_95_ucb": 0.890755,
+      "hardware_gate_approved": false
+    }
+  },
+  "workloads": {
+    "serial_dilution_43step": {
+      "steps": 43,
+      "n_worlds": 1024,
+      "n_wells": 109,
+      "n_active_wells": 11,
+      "latency_p50_ms": 3.3485,
+      "latency_mean_ms": 3.5789,
+      "deterministic_approved": true,
+      "hardware_gate_approved": true,
+      "failure_probabilities": {
+        "aspirate_starvation": 0.0,
+        "well_overflow": 0.0,
+        "concentration_drift": 0.0,
+        "thermal_denaturation": 0.0,
+        "any_failure": 0.0
+      },
+      "clopper_pearson_95_ucb": {
+        "aspirate_starvation": 0.002921,
+        "well_overflow": 0.002921,
+        "concentration_drift": 0.002921,
+        "thermal_denaturation": 0.002921,
+        "any_failure": 0.002921
+      },
+      "wilson_95_ucb": {
+        "aspirate_starvation": 0.002635,
+        "well_overflow": 0.002635,
+        "concentration_drift": 0.002635,
+        "thermal_denaturation": 0.002635,
+        "any_failure": 0.002635
+      },
+      "cvar_95": {
+        "shortfall_ul": 0.0,
+        "overflow_ul": 0.0,
+        "rel_conc_drift": 0.034859,
+        "thermal_excess_c": 0.0,
+        "total_evap_loss_ul": 0.779922
+      },
+      "mean_total_evap_loss_ul": 0.602493
+    },
+    "volatile_acetonitrile_45c": {
+      "steps": 41,
+      "n_worlds": 1024,
+      "n_wells": 109,
+      "n_active_wells": 11,
+      "latency_p50_ms": 2.8964,
+      "latency_mean_ms": 2.9479,
+      "deterministic_approved": true,
+      "hardware_gate_approved": false,
+      "failure_probabilities": {
+        "aspirate_starvation": 1.0,
+        "well_overflow": 0.0,
+        "concentration_drift": 1.0,
+        "thermal_denaturation": 0.0,
+        "any_failure": 1.0
+      },
+      "clopper_pearson_95_ucb": {
+        "aspirate_starvation": 1.0,
+        "well_overflow": 0.002921,
+        "concentration_drift": 1.0,
+        "thermal_denaturation": 0.002921,
+        "any_failure": 1.0
+      },
+      "wilson_95_ucb": {
+        "aspirate_starvation": 1.0,
+        "well_overflow": 0.002635,
+        "concentration_drift": 1.0,
+        "thermal_denaturation": 0.002635,
+        "any_failure": 1.0
+      },
+      "cvar_95": {
+        "shortfall_ul": 21.015202,
+        "overflow_ul": 0.0,
+        "rel_conc_drift": 0.952829,
+        "thermal_excess_c": 0.0,
+        "total_evap_loss_ul": 306.459286
+      },
+      "mean_total_evap_loss_ul": 233.468345
+    },
+    "flat_bottom_marginal_deadvol": {
+      "steps": 9,
+      "n_worlds": 1024,
+      "n_wells": 109,
+      "n_active_wells": 3,
+      "latency_p50_ms": 0.4205,
+      "latency_mean_ms": 0.4488,
+      "deterministic_approved": true,
+      "hardware_gate_approved": false,
+      "failure_probabilities": {
+        "aspirate_starvation": 0.874023,
+        "well_overflow": 0.0,
+        "concentration_drift": 0.25293,
+        "thermal_denaturation": 0.0,
+        "any_failure": 0.874023
+      },
+      "clopper_pearson_95_ucb": {
+        "aspirate_starvation": 0.890755,
+        "well_overflow": 0.002921,
+        "concentration_drift": 0.276273,
+        "thermal_denaturation": 0.002921,
+        "any_failure": 0.890755
+      },
+      "wilson_95_ucb": {
+        "aspirate_starvation": 0.8901,
+        "well_overflow": 0.002635,
+        "concentration_drift": 0.275905,
+        "thermal_denaturation": 0.002635,
+        "any_failure": 0.8901
+      },
+      "cvar_95": {
+        "shortfall_ul": 8.907832,
+        "overflow_ul": 0.0,
+        "rel_conc_drift": 0.0903,
+        "thermal_excess_c": 0.0,
+        "total_evap_loss_ul": 0.040311
+      },
+      "mean_total_evap_loss_ul": 0.030881
+    },
+    "manifold_8ch_peltier_63c": {
+      "steps": 22,
+      "n_worlds": 1024,
+      "n_wells": 109,
+      "n_active_wells": 34,
+      "latency_p50_ms": 6.0438,
+      "latency_mean_ms": 6.1096,
+      "deterministic_approved": true,
+      "hardware_gate_approved": false,
+      "failure_probabilities": {
+        "aspirate_starvation": 0.0,
+        "well_overflow": 0.0,
+        "concentration_drift": 0.0,
+        "thermal_denaturation": 0.329102,
+        "any_failure": 0.329102
+      },
+      "clopper_pearson_95_ucb": {
+        "aspirate_starvation": 0.002921,
+        "well_overflow": 0.002921,
+        "concentration_drift": 0.002921,
+        "thermal_denaturation": 0.354087,
+        "any_failure": 0.354087
+      },
+      "wilson_95_ucb": {
+        "aspirate_starvation": 0.002635,
+        "well_overflow": 0.002635,
+        "concentration_drift": 0.002635,
+        "thermal_denaturation": 0.353677,
+        "any_failure": 0.353677
+      },
+      "cvar_95": {
+        "shortfall_ul": 0.0,
+        "overflow_ul": 0.0,
+        "rel_conc_drift": 0.034377,
+        "thermal_excess_c": 0.887489,
+        "total_evap_loss_ul": 1.741298
+      },
+      "mean_total_evap_loss_ul": 1.346246
+    }
+  }
+}
