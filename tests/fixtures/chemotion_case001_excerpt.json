@@ -1,0 +1,650 @@
+{
+  "_provenance": {
+    "source": "The Chemotion Files - Case 001 (10.5281/zenodo.10577628) & Case 002 (10.5281/zenodo.10890293)",
+    "doi": "10.5281/zenodo.10577628",
+    "secondary_doi": "10.5281/zenodo.10890293",
+    "license": "CC-BY-4.0",
+    "url": "https://doi.org/10.5281/zenodo.10577628",
+    "manifest_lines": [
+      "file_name: 05cf9293-a492-4bc6-a431-daa5bf0a2d99.zip",
+      "",
+      "files:",
+      "20e4a978e7d30d0046ce0b1706f548315db8cf4ef9d7fb74fb297deb141159bc export.json",
+      "7ed5596b4ddc0229409658dd685e73675af6056c3c1febdc255163f1078d5103 schema.json"
+    ]
+  },
+  "Labimotion::ElementKlass": {
+    "52f20cca-7360-47ea-82ce-23a9c91200b5": {
+      "name": "sample",
+      "label": "Sample",
+      "desc": "ELN Sample",
+      "icon_name": "icon-sample",
+      "is_active": true,
+      "klass_prefix": "",
+      "is_generic": false,
+      "place": 0,
+      "properties_template": {
+        "eln": {
+          "version": "1.2.1",
+          "base_revision": "00d43816382b4f5723791d4bea4517e4dcfb0b6e",
+          "current_revision": 0
+        },
+        "uuid": "2d3e00b3-01be-4f5b-8aa2-fc324242eed0",
+        "klass": "ElementKlass",
+        "select_options": {}
+      },
+      "created_by": null,
+      "created_at": "2022-05-11T14:33:53.944Z",
+      "updated_at": "2022-05-11T14:33:54.109Z",
+      "deleted_at": null,
+      "uuid": "2d3e00b3-01be-4f5b-8aa2-fc324242eed0",
+      "properties_release": {
+        "eln": {
+          "version": "1.2.1",
+          "base_revision": "00d43816382b4f5723791d4bea4517e4dcfb0b6e",
+          "current_revision": 0
+        },
+        "uuid": "2d3e00b3-01be-4f5b-8aa2-fc324242eed0",
+        "klass": "ElementKlass",
+        "select_options": {}
+      },
+      "released_at": "2022-05-11T14:33:54.109Z",
+      "identifier": null,
+      "sync_time": null,
+      "updated_by": null,
+      "released_by": null,
+      "sync_by": null,
+      "admin_ids": {},
+      "user_ids": {},
+      "version": null
+    },
+    "8c2c4e62-98dc-4a1a-82db-b61b5a174440": {
+      "name": "reaction",
+      "label": "Reaction",
+      "desc": "ELN Reaction",
+      "icon_name": "icon-reaction",
+      "is_active": true,
+      "klass_prefix": "",
+      "is_generic": false,
+      "place": 1,
+      "properties_template": {
+        "eln": {
+          "version": "1.2.1",
+          "base_revision": "00d43816382b4f5723791d4bea4517e4dcfb0b6e",
+          "current_revision": 0
+        },
+        "uuid": "3be5413f-845e-4d56-9b0f-52d7ab41b5f7",
+        "klass": "ElementKlass",
+        "select_options": {}
+      },
+      "created_by": null,
+      "created_at": "2022-05-11T14:33:53.946Z",
+      "updated_at": "2022-05-11T14:33:54.121Z",
+      "deleted_at": null,
+      "uuid": "3be5413f-845e-4d56-9b0f-52d7ab41b5f7",
+      "properties_release": {
+        "eln": {
+          "version": "1.2.1",
+          "base_revision": "00d43816382b4f5723791d4bea4517e4dcfb0b6e",
+          "current_revision": 0
+        },
+        "uuid": "3be5413f-845e-4d56-9b0f-52d7ab41b5f7",
+        "klass": "ElementKlass",
+        "select_options": {}
+      },
+      "released_at": "2022-05-11T14:33:54.121Z",
+      "identifier": null,
+      "sync_time": null,
+      "updated_by": null,
+      "released_by": null,
+      "sync_by": null,
+      "admin_ids": {},
+      "user_ids": {},
+      "version": null
+    }
+  },
+  "Sample": {
+    "2d61b7fa-907f-417e-b6e6-4411002d8f3d": {
+      "name": null,
+      "target_amount_value": 0.0,
+      "target_amount_unit": "g",
+      "created_at": "2024-01-25T11:24:38.233Z",
+      "updated_at": "2024-01-25T12:41:23.683Z",
+      "description": "",
+      "molecule_id": "bc48d524-dfd8-4925-8f6c-a1b049707e4b",
+      "purity": 1.0,
+      "deprecated_solvent": "",
+      "impurities": "",
+      "location": "",
+      "is_top_secret": false,
+      "ancestry": "",
+      "external_label": "Sample_07",
+      "created_by": "f06f116f-c022-4026-8f58-77c17336fa4a",
+      "short_label": "TFE-96",
+      "real_amount_value": null,
+      "real_amount_unit": "g",
+      "imported_readout": null,
+      "deleted_at": null,
+      "user_id": null,
+      "identifier": null,
+      "density": 0.81,
+      "melting_point": "-90.0...Infinity",
+      "boiling_point": "116.0..118.0",
+      "fingerprint_id": "e2029aeb-5a12-4198-aab4-85335b4ecd0a",
+      "xref": {
+        "cas": "71-36-3",
+        "form": "liquid",
+        "color": "APHA: ≤10",
+        "solubility": "water: soluble",
+        "flash_point": {
+          "unit": "°C"
+        },
+        "refractive_index": "n20/D 1.399 "
+      },
+      "molarity_value": 0.0,
+      "molarity_unit": "M",
+      "molecule_name_id": "45cd4784-0ae3-45c4-b5d3-8cfa6625cac3",
+      "molfile_version": null,
+      "stereo": {
+        "abs": "any",
+        "rel": "any"
+      },
+      "metrics": "mmm",
+      "decoupled": false,
+      "molecular_mass": 0.0,
+      "sum_formula": "",
+      "solvent": [],
+      "inventory_sample": false,
+      "dry_solvent": false
+    },
+    "9a98dd55-8b0c-4826-85ff-d9c2d41a9d18": {
+      "name": null,
+      "target_amount_value": 0.0,
+      "target_amount_unit": "g",
+      "created_at": "2024-01-25T11:37:38.227Z",
+      "updated_at": "2024-01-25T12:40:22.363Z",
+      "description": "",
+      "molecule_id": "da56a5e0-5fcd-4a52-9642-7d6d730f039b",
+      "purity": 1.0,
+      "deprecated_solvent": "",
+      "impurities": "",
+      "location": "",
+      "is_top_secret": false,
+      "ancestry": "",
+      "external_label": "Sample_02",
+      "created_by": "f06f116f-c022-4026-8f58-77c17336fa4a",
+      "short_label": "TFE-98",
+      "real_amount_value": null,
+      "real_amount_unit": "g",
+      "imported_readout": null,
+      "deleted_at": null,
+      "user_id": null,
+      "identifier": null,
+      "density": 0.785,
+      "melting_point": "-89.5...Infinity",
+      "boiling_point": "82.0...Infinity",
+      "fingerprint_id": "72dce32f-c4ef-45fb-a9d8-0a65789b7d4b",
+      "xref": {
+        "cas": "67-63-0",
+        "form": "liquid",
+        "color": "APHA: ≤10",
+        "flash_point": {
+          "unit": "°C"
+        },
+        "refractive_index": "n20/D 1.377 "
+      },
+      "molarity_value": 0.0,
+      "molarity_unit": "M",
+      "molecule_name_id": "8a9aea10-27f9-4945-91ca-114ec4792c9c",
+      "molfile_version": null,
+      "stereo": {
+        "abs": "any",
+        "rel": "any"
+      },
+      "metrics": "mmm",
+      "decoupled": false,
+      "molecular_mass": 0.0,
+      "sum_formula": "",
+      "solvent": [],
+      "inventory_sample": false,
+      "dry_solvent": false
+    },
+    "825b910b-d8ac-4be5-8e42-32f39cf3f585": {
+      "name": null,
+      "target_amount_value": 0.0,
+      "target_amount_unit": "g",
+      "created_at": "2024-01-25T11:41:17.914Z",
+      "updated_at": "2024-01-25T12:40:44.402Z",
+      "description": "",
+      "molecule_id": "c0fc4ad4-86df-431d-b674-0710734b74e0",
+      "purity": 1.0,
+      "deprecated_solvent": "",
+      "impurities": "",
+      "location": "",
+      "is_top_secret": false,
+      "ancestry": "",
+      "external_label": "Sample_04",
+      "created_by": "f06f116f-c022-4026-8f58-77c17336fa4a",
+      "short_label": "TFE-100",
+      "real_amount_value": null,
+      "real_amount_unit": "g",
+      "imported_readout": null,
+      "deleted_at": null,
+      "user_id": null,
+      "identifier": null,
+      "density": 0.706,
+      "melting_point": "-116.0...Infinity",
+      "boiling_point": "34.6...Infinity",
+      "fingerprint_id": "d5b9dd89-d2b4-414b-bd6b-19e1476b8831",
+      "xref": {
+        "cas": "60-29-7",
+        "form": "liquid",
+        "flash_point": {
+          "unit": "°C"
+        },
+        "refractive_index": "n20/D 1.3530 "
+      },
+      "molarity_value": 0.0,
+      "molarity_unit": "M",
+      "molecule_name_id": "43206d23-c5b3-4747-8917-5be458626139",
+      "molfile_version": null,
+      "stereo": {
+        "abs": "any",
+        "rel": "any"
+      },
+      "metrics": "mmm",
+      "decoupled": false,
+      "molecular_mass": 0.0,
+      "sum_formula": "",
+      "solvent": [],
+      "inventory_sample": false,
+      "dry_solvent": false
+    },
+    "e06bbc42-7969-43c5-a84d-3c48b678fdf1": {
+      "name": null,
+      "target_amount_value": 0.0,
+      "target_amount_unit": "g",
+      "created_at": "2024-01-25T11:42:50.501Z",
+      "updated_at": "2024-01-25T12:40:33.245Z",
+      "description": "",
+      "molecule_id": "b01ac3aa-6fc4-4fdb-a55a-6869f31db39e",
+      "purity": 1.0,
+      "deprecated_solvent": "",
+      "impurities": "",
+      "location": "",
+      "is_top_secret": false,
+      "ancestry": "",
+      "external_label": "Sample_03",
+      "created_by": "f06f116f-c022-4026-8f58-77c17336fa4a",
+      "short_label": "TFE-101",
+      "real_amount_value": null,
+      "real_amount_unit": "g",
+      "imported_readout": null,
+      "deleted_at": null,
+      "user_id": null,
+      "identifier": null,
+      "density": 0.889,
+      "melting_point": "-108.0...Infinity",
+      "boiling_point": "65.0..67.0",
+      "fingerprint_id": "d860a4ab-3b9b-4de3-8627-f0e46b387e53",
+      "xref": {
+        "cas": "109-99-9",
+        "form": "liquid",
+        "solubility": "H2O: soluble",
+        "flash_point": {
+          "unit": "°C"
+        },
+        "refractive_index": "n20/D 1.407 "
+      },
+      "molarity_value": 0.0,
+      "molarity_unit": "M",
+      "molecule_name_id": "41028209-fe39-4d2b-8ea9-0aa98ba2e0b5",
+      "molfile_version": null,
+      "stereo": {
+        "abs": "any",
+        "rel": "any"
+      },
+      "metrics": "mmm",
+      "decoupled": false,
+      "molecular_mass": 0.0,
+      "sum_formula": "",
+      "solvent": [],
+      "inventory_sample": false,
+      "dry_solvent": false
+    }
+  },
+  "Molecule": {
+    "bc48d524-dfd8-4925-8f6c-a1b049707e4b": {
+      "inchikey": "LRHPLDYGYMQRHN-UHFFFAOYSA-N",
+      "inchistring": "InChI=1S/C4H10O/c1-2-3-4-5/h5H,2-4H2,1H3",
+      "density": 0.0,
+      "molecular_weight": 74.1216,
+      "melting_point": null,
+      "boiling_point": null,
+      "sum_formular": "C4H10O",
+      "names": [
+        "butan-1-ol",
+        "1-butanol"
+      ],
+      "iupac_name": "butan-1-ol",
+      "created_at": "2022-05-11T14:34:08.074Z",
+      "updated_at": "2024-01-25T11:24:46.620Z",
+      "deleted_at": null,
+      "is_partial": false,
+      "exact_molecular_weight": 74.07316494,
+      "cano_smiles": "CCCCO",
+      "cas": [
+        "71-36-3"
+      ],
+      "molfile_version": "V2000"
+    },
+    "da56a5e0-5fcd-4a52-9642-7d6d730f039b": {
+      "inchikey": "KFZMGEQAYNKOFK-UHFFFAOYSA-N",
+      "inchistring": "InChI=1S/C3H8O/c1-3(2)4/h3-4H,1-2H3",
+      "density": 0.0,
+      "molecular_weight": 60.09502,
+      "melting_point": null,
+      "boiling_point": null,
+      "sum_formular": "C3H8O",
+      "names": [
+        "propan-2-ol",
+        "2-propanol"
+      ],
+      "iupac_name": "propan-2-ol",
+      "created_at": "2022-05-11T14:34:07.206Z",
+      "updated_at": "2024-01-25T11:37:41.218Z",
+      "deleted_at": null,
+      "is_partial": false,
+      "exact_molecular_weight": 60.057514876,
+      "cano_smiles": "CC(O)C",
+      "cas": [
+        "67-63-0"
+      ],
+      "molfile_version": "V2000"
+    },
+    "c0fc4ad4-86df-431d-b674-0710734b74e0": {
+      "inchikey": "RTZKZFJDLAIYFH-UHFFFAOYSA-N",
+      "inchistring": "InChI=1S/C4H10O/c1-3-5-4-2/h3-4H2,1-2H3",
+      "density": 0.0,
+      "molecular_weight": 74.1216,
+      "melting_point": null,
+      "boiling_point": null,
+      "sum_formular": "C4H10O",
+      "names": [
+        "ethoxyethane"
+      ],
+      "iupac_name": "ethoxyethane",
+      "created_at": "2022-05-11T14:34:06.205Z",
+      "updated_at": "2024-01-25T11:41:32.823Z",
+      "deleted_at": null,
+      "is_partial": false,
+      "exact_molecular_weight": 74.07316494,
+      "cano_smiles": "CCOCC",
+      "cas": [
+        "60-29-7"
+      ],
+      "molfile_version": "V2000"
+    },
+    "b01ac3aa-6fc4-4fdb-a55a-6869f31db39e": {
+      "inchikey": "WYURNTSHIVDZCO-UHFFFAOYSA-N",
+      "inchistring": "InChI=1S/C4H8O/c1-2-4-5-3-1/h1-4H2",
+      "density": 0.0,
+      "molecular_weight": 72.10572,
+      "melting_point": null,
+      "boiling_point": null,
+      "sum_formular": "C4H8O",
+      "names": [
+        "tetrahydrofuran",
+        "oxolane"
+      ],
+      "iupac_name": "oxolane",
+      "created_at": "2022-05-11T14:34:10.253Z",
+      "updated_at": "2024-01-25T11:42:54.189Z",
+      "deleted_at": null,
+      "is_partial": false,
+      "exact_molecular_weight": 72.057514876,
+      "cano_smiles": "C1CCCO1",
+      "cas": [
+        "109-99-9"
+      ],
+      "molfile_version": "V2000"
+    }
+  },
+  "Container": {
+    "e2e296ac-13a1-4b80-afe3-8221ffab9d7d": {
+      "ancestry": "",
+      "containable_id": "2d61b7fa-907f-417e-b6e6-4411002d8f3d",
+      "containable_type": "Sample",
+      "name": "root",
+      "container_type": "root",
+      "description": null,
+      "extended_metadata": {},
+      "created_at": "2024-01-28T12:19:47.531Z",
+      "updated_at": "2024-01-28T12:19:47.540Z",
+      "parent_id": null
+    },
+    "fb651c09-3505-477f-9db6-43d931215d96": {
+      "ancestry": "",
+      "containable_id": "9a98dd55-8b0c-4826-85ff-d9c2d41a9d18",
+      "containable_type": "Sample",
+      "name": "root",
+      "container_type": "root",
+      "description": null,
+      "extended_metadata": {},
+      "created_at": "2024-01-28T12:19:47.623Z",
+      "updated_at": "2024-01-28T12:19:47.632Z",
+      "parent_id": null
+    },
+    "1a55cc3f-9007-4cd5-90e8-2d1905078d0d": {
+      "ancestry": "",
+      "containable_id": "825b910b-d8ac-4be5-8e42-32f39cf3f585",
+      "containable_type": "Sample",
+      "name": "root",
+      "container_type": "root",
+      "description": null,
+      "extended_metadata": {},
+      "created_at": "2024-01-28T12:19:47.721Z",
+      "updated_at": "2024-01-28T12:19:47.730Z",
+      "parent_id": null
+    },
+    "d75a4cce-f127-4e6e-b5d1-d07a892fd29f": {
+      "ancestry": "",
+      "containable_id": "e06bbc42-7969-43c5-a84d-3c48b678fdf1",
+      "containable_type": "Sample",
+      "name": "root",
+      "container_type": "root",
+      "description": null,
+      "extended_metadata": {},
+      "created_at": "2024-01-28T12:19:47.767Z",
+      "updated_at": "2024-01-28T12:19:47.776Z",
+      "parent_id": null
+    },
+    "3ba6e8ef-e1e5-40d8-9557-90bf93aae0b1": {
+      "ancestry": "e2e296ac-13a1-4b80-afe3-8221ffab9d7d",
+      "containable_id": null,
+      "containable_type": null,
+      "name": null,
+      "container_type": "analyses",
+      "description": null,
+      "extended_metadata": {},
+      "created_at": "2024-01-28T12:19:47.536Z",
+      "updated_at": "2024-01-28T12:19:47.536Z",
+      "parent_id": "e2e296ac-13a1-4b80-afe3-8221ffab9d7d"
+    },
+    "1fa6137a-a4e6-4b0e-b53f-89b66d19d59f": {
+      "ancestry": "fb651c09-3505-477f-9db6-43d931215d96",
+      "containable_id": null,
+      "containable_type": null,
+      "name": null,
+      "container_type": "analyses",
+      "description": null,
+      "extended_metadata": {},
+      "created_at": "2024-01-28T12:19:47.628Z",
+      "updated_at": "2024-01-28T12:19:47.628Z",
+      "parent_id": "fb651c09-3505-477f-9db6-43d931215d96"
+    },
+    "337b4469-436e-498b-b942-bbdf2bdb45ac": {
+      "ancestry": "1a55cc3f-9007-4cd5-90e8-2d1905078d0d",
+      "containable_id": null,
+      "containable_type": null,
+      "name": null,
+      "container_type": "analyses",
+      "description": null,
+      "extended_metadata": {},
+      "created_at": "2024-01-28T12:19:47.725Z",
+      "updated_at": "2024-01-28T12:19:47.725Z",
+      "parent_id": "1a55cc3f-9007-4cd5-90e8-2d1905078d0d"
+    },
+    "74a6bf43-f515-405d-954d-61d04bb7e3f8": {
+      "ancestry": "d75a4cce-f127-4e6e-b5d1-d07a892fd29f",
+      "containable_id": null,
+      "containable_type": null,
+      "name": null,
+      "container_type": "analyses",
+      "description": null,
+      "extended_metadata": {},
+      "created_at": "2024-01-28T12:19:47.771Z",
+      "updated_at": "2024-01-28T12:19:47.771Z",
+      "parent_id": "d75a4cce-f127-4e6e-b5d1-d07a892fd29f"
+    }
+  },
+  "Attachment": {
+    "31882606-7b1f-4150-955c-afbc12c4ef14": {
+      "attachable_id": "17e93c7c-48df-4d68-9b3f-55e733595eb4",
+      "filename": "TheFAIRElephant_05.png",
+      "identifier": "383ce040-d9b3-4e9b-a615-9fe997602d60",
+      "checksum": "be330624d53d8e1b2d2ee483fb1a40c5",
+      "storage": "local",
+      "created_by": "f06f116f-c022-4026-8f58-77c17336fa4a",
+      "created_for": "f06f116f-c022-4026-8f58-77c17336fa4a",
+      "version": null,
+      "created_at": "2024-01-28T12:19:46.546Z",
+      "updated_at": "2024-01-28T12:19:47.897Z",
+      "content_type": "image/png",
+      "bucket": null,
+      "key": "33b182b0-97bf-48e0-b51b-f54e3ece28c9",
+      "thumb": true,
+      "folder": null,
+      "attachable_type": "ResearchPlan",
+      "aasm_state": "non_jcamp",
+      "filesize": 119194,
+      "attachment_data": {
+        "id": "1/383ce040-d9b3-4e9b-a615-9fe997602d60",
+        "storage": "store",
+        "metadata": {
+          "md5": "be330624d53d8e1b2d2ee483fb1a40c5",
+          "size": 119194,
+          "filename": "219fc8be-ceee-43d5-a278-a68cabf7a25b.png20240128-7-17u5cjd",
+          "mime_type": "image/png"
+        },
+        "derivatives": {
+          "thumbnail": {
+            "id": "1/383ce040-d9b3-4e9b-a615-9fe997602d60.thumb.jpg",
+            "storage": "store",
+            "metadata": {
+              "md5": "b0773627c3ce5c7435c0f4315b8fdb03",
+              "size": 3444,
+              "filename": "383ce040-d9b3-4e9b-a615-9fe997602d60.thumb.jpg",
+              "mime_type": "image/jpeg"
+            }
+          },
+          "annotation": {
+            "id": "1/383ce040-d9b3-4e9b-a615-9fe997602d60.annotation.svg",
+            "storage": "store",
+            "metadata": {
+              "md5": "781d932532fc8dfa79a529f0acd7df2e",
+              "size": 360,
+              "filename": "tmpshrine20240128-7-kf9nul.annotation.svg20240128-7-10pl75z",
+              "mime_type": "image/svg+xml"
+            }
+          }
+        }
+      },
+      "con_state": 0
+    },
+    "c922eb4b-0a30-49f3-8708-6869567652a9": {
+      "attachable_id": "8c22ae06-0787-4482-a728-6fc5a3f67493",
+      "filename": "667293.jdx",
+      "identifier": "38f26e71-d5ef-4e30-9193-397dfc2cf61f",
+      "checksum": "0543713d8497ea02917c901c79db607b",
+      "storage": "local",
+      "created_by": "f6c6744a-2c24-4560-994b-308372768578",
+      "created_for": "f6c6744a-2c24-4560-994b-308372768578",
+      "version": null,
+      "created_at": "2024-03-28T11:25:19.174Z",
+      "updated_at": "2024-03-28T11:25:24.206Z",
+      "content_type": "application/octet-stream",
+      "bucket": null,
+      "key": "dd1ed8eb-e90a-4092-8a3d-9953d7b6bab2",
+      "thumb": false,
+      "folder": null,
+      "attachable_type": "Container",
+      "aasm_state": "done",
+      "filesize": 184306,
+      "attachment_data": {
+        "id": "1/38f26e71-d5ef-4e30-9193-397dfc2cf61f",
+        "storage": "store",
+        "metadata": {
+          "md5": "0543713d8497ea02917c901c79db607b",
+          "size": 184306,
+          "filename": "06e8795b-0f5a-4390-bc73-7217b7c0f321.jdx20240328-7-av30bp",
+          "mime_type": "application/octet-stream"
+        }
+      },
+      "con_state": 0
+    },
+    "5068e180-32e9-44ee-8e6d-e4d256a9dcbb": {
+      "attachable_id": "8c22ae06-0787-4482-a728-6fc5a3f67493",
+      "filename": "667293.peak.png",
+      "identifier": "d6a4ccc8-98d4-4fea-8e90-1c03c69eff7d",
+      "checksum": "a90ecfcee4678546d726bb90b66745c5",
+      "storage": "local",
+      "created_by": "f6c6744a-2c24-4560-994b-308372768578",
+      "created_for": "f6c6744a-2c24-4560-994b-308372768578",
+      "version": null,
+      "created_at": "2024-03-28T11:25:19.214Z",
+      "updated_at": "2024-03-28T11:25:24.209Z",
+      "content_type": "image/png",
+      "bucket": null,
+      "key": "6941bc12-16ef-4771-bb33-38fa37293f96",
+      "thumb": true,
+      "folder": null,
+      "attachable_type": "Container",
+      "aasm_state": "image",
+      "filesize": 43440,
+      "attachment_data": {
+        "id": "1/d6a4ccc8-98d4-4fea-8e90-1c03c69eff7d",
+        "storage": "store",
+        "metadata": {
+          "md5": "a90ecfcee4678546d726bb90b66745c5",
+          "size": 43440,
+          "filename": "0ccdec85-96f0-4bc6-8583-e4afdbfd8dfb.png20240328-7-qefvu2",
+          "mime_type": "image/png"
+        },
+        "derivatives": {
+          "thumbnail": {
+            "id": "1/d6a4ccc8-98d4-4fea-8e90-1c03c69eff7d.thumb.jpg",
+            "storage": "store",
+            "metadata": {
+              "md5": "a62411df3747927849797ed092385ad5",
+              "size": 981,
+              "filename": "d6a4ccc8-98d4-4fea-8e90-1c03c69eff7d.thumb.jpg",
+              "mime_type": "image/jpeg"
+            }
+          },
+          "annotation": {
+            "id": "1/d6a4ccc8-98d4-4fea-8e90-1c03c69eff7d.annotation.svg",
+            "storage": "store",
+            "metadata": {
+              "md5": "db290050bc23b505d4c0020234c2c79d",
+              "size": 358,
+              "filename": "tmpshrine20240328-7-169xhh3.annotation.svg20240328-7-jc9qsp",
+              "mime_type": "image/svg+xml"
+            }
+          }
+        }
+      },
+      "con_state": 0
+    }
+  }
+}
