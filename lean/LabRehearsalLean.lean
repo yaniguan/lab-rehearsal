@@ -1384,6 +1384,278 @@ theorem certified_negative_sound (t : AssayTelemetry)
         have ⟨hr, ho⟩ := of_decide_eq_true hid
         exact ⟨rfl, hr, ho, rfl⟩
 
+/-! ## 4. Wegscheider–Hess Thermodynamic Cycle Closure, Detailed Balance, Gibbs Phase Rule & Barrier Pruning -/
+
+/-- Discrete chemical species identifier for reaction network formalization. -/
+abbrev Species := Nat
+
+/-- State-function standard chemical potential `μ : Species → Int` in exact integer J/mol. -/
+abbrev ChemPotential := Species → Int
+
+/-- Directed reaction free-energy table `ΔG(u → v)` in integer J/mol (conservative or ML-predicted). -/
+abbrev ReactionEnergyTable := Species → Species → Int
+
+/-- Exact state-function reaction free energy `ΔG(u → v) = μ(v) - μ(u)`. -/
+def reactionDeltaG (mu : ChemPotential) (u v : Species) : Int :=
+  mu v - mu u
+
+/-- Final vertex visited along a sequential reaction walk starting at `u`. -/
+def pathLast (u : Species) : List Species → Species
+  | [] => u
+  | v :: vs => pathLast v vs
+
+/-- Cumulative reaction free energy `∑ ΔG` along a sequential walk starting at `u`. -/
+def pathDeltaGSum (dg : ReactionEnergyTable) : Species → List Species → Int
+  | _, [] => 0
+  | u, v :: vs => dg u v + pathDeltaGSum dg v vs
+
+/-- Closed-loop free-energy curl `∮ ΔG` around `v₀ → intermediates → v₀`. -/
+def cycleCurl (dg : ReactionEnergyTable) (v0 : Species) (intermediates : List Species) : Int :=
+  pathDeltaGSum dg v0 (intermediates ++ [v0])
+
+/-- Decidable Wegscheider–Hess cycle-closure gate (`∮ ΔG = 0`). -/
+def checkCycleClosure (dg : ReactionEnergyTable) (v0 : Species) (intermediates : List Species) : Bool :=
+  decide (cycleCurl dg v0 intermediates = 0)
+
+theorem pathLast_append_singleton (u last : Species) (walk : List Species) :
+    pathLast u (walk ++ [last]) = last := by
+  induction walk generalizing u with
+  | nil => rfl
+  | cons v vs ih => exact ih v
+
+/-- State-function chemical potentials telescope cleanly along any multi-step reaction walk. -/
+theorem hess_path_telescopes (mu : ChemPotential) (u : Species) (walk : List Species) :
+    pathDeltaGSum (reactionDeltaG mu) u walk = mu (pathLast u walk) - mu u := by
+  induction walk generalizing u with
+  | nil =>
+    simp [pathDeltaGSum, pathLast]
+  | cons v vs ih =>
+    simp only [pathDeltaGSum, pathLast, reactionDeltaG]
+    rw [ih v]
+    omega
+
+/-- Wegscheider–Hess Thermodynamic Cycle Closure: around any closed reaction loop
+    `v₀ → v₁ → ... → vₖ = v₀`, `∑ ΔG = 0`, proving no perpetual-motion free-energy gain is possible. -/
+theorem hess_cycle_zero_sum (mu : ChemPotential) (v0 : Species) (walk : List Species)
+    (hclosed : pathLast v0 walk = v0) :
+    pathDeltaGSum (reactionDeltaG mu) v0 walk = 0 := by
+  rw [hess_path_telescopes, hclosed]
+  omega
+
+/-- Closed-loop curl `∮ ΔG` around `v₀ → intermediates → v₀` vanishes identically for any state potential `μ`. -/
+theorem hess_closed_loop_curl_zero (mu : ChemPotential) (v0 : Species) (intermediates : List Species) :
+    cycleCurl (reactionDeltaG mu) v0 intermediates = 0 := by
+  unfold cycleCurl
+  apply hess_cycle_zero_sum
+  exact pathLast_append_singleton v0 v0 intermediates
+
+theorem pathDeltaGSum_congr (dg1 dg2 : ReactionEnergyTable)
+    (heq : ∀ u v : Species, dg1 u v = dg2 u v)
+    (u : Species) (walk : List Species) :
+    pathDeltaGSum dg1 u walk = pathDeltaGSum dg2 u walk := by
+  induction walk generalizing u with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [pathDeltaGSum, heq u w, ih w]
+
+/-- Any ML-predicted `ΔG` table with `∮ ΔG ≠ 0` is provably rejected by `checkCycleClosure`
+    and cannot be realized by any state-function chemical potential `μ : Species → Int`. -/
+theorem nonzero_cycle_curl_violates_thermodynamics
+    (dg : ReactionEnergyTable) (v0 : Species) (intermediates : List Species)
+    (hcurl : cycleCurl dg v0 intermediates ≠ 0) :
+    checkCycleClosure dg v0 intermediates = false ∧
+    ¬ (∃ mu : ChemPotential, ∀ u v : Species, dg u v = reactionDeltaG mu u v) := by
+  constructor
+  · unfold checkCycleClosure
+    simp [hcurl]
+  · rintro ⟨mu, hmu⟩
+    have heq : cycleCurl dg v0 intermediates = cycleCurl (reactionDeltaG mu) v0 intermediates := by
+      unfold cycleCurl
+      exact pathDeltaGSum_congr dg (reactionDeltaG mu) hmu v0 (intermediates ++ [v0])
+    rw [hess_closed_loop_curl_zero] at heq
+    exact hcurl heq
+
+/-- Wegscheider Microscopic Reversibility (Detailed Balance): if forward and reverse activation
+    barriers satisfy `ΔG‡(u→v) - ΔG‡(v→u) = μ(v) - μ(u)`, the net barrier asymmetry around any
+    closed cycle vanishes identically. -/
+theorem wegscheider_detailed_balance_cycle_zero
+    (fwdBarrier : Species → Species → Int) (mu : ChemPotential)
+    (hdb : ∀ u v : Species, fwdBarrier u v - fwdBarrier v u = reactionDeltaG mu u v)
+    (v0 : Species) (intermediates : List Species) :
+    cycleCurl (fun u v => fwdBarrier u v - fwdBarrier v u) v0 intermediates = 0 := by
+  have heq :
+      cycleCurl (fun u v => fwdBarrier u v - fwdBarrier v u) v0 intermediates =
+      cycleCurl (reactionDeltaG mu) v0 intermediates := by
+    unfold cycleCurl
+    exact pathDeltaGSum_congr (fun u v => fwdBarrier u v - fwdBarrier v u) (reactionDeltaG mu) hdb v0 (intermediates ++ [v0])
+  rw [heq]
+  exact hess_closed_loop_curl_zero mu v0 intermediates
+
+/-- Intensive environmental degrees of freedom in the Gibbs phase rule:
+    `2` when `(T, P)` both vary (`nonIsobaric = true`), `1` when isobaric (`nonIsobaric = false`). -/
+def gibbsEnvOffset (nonIsobaric : Bool) : Int :=
+  if nonIsobaric then 2 else 1
+
+/-- Gibbs degrees of freedom `F = C - P + (2 or 1)`. -/
+def gibbsDegreesOfFreedom (components phases : Nat) (nonIsobaric : Bool) : Int :=
+  (components : Int) - (phases : Int) + gibbsEnvOffset nonIsobaric
+
+/-- Decidable Gibbs phase rule gate (`components ≥ 1`, `phases ≥ 1`, and `F = C - P + (2 or 1) ≥ 0`). -/
+def checkGibbsPhaseRule (components phases : Nat) (nonIsobaric : Bool) : Bool :=
+  decide (1 ≤ components ∧ 1 ≤ phases ∧ 0 ≤ gibbsDegreesOfFreedom components phases nonIsobaric)
+
+theorem checkGibbsPhaseRule_true_iff (components phases : Nat) (nonIsobaric : Bool) :
+    checkGibbsPhaseRule components phases nonIsobaric = true ↔
+      1 ≤ components ∧ 1 ≤ phases ∧ 0 ≤ gibbsDegreesOfFreedom components phases nonIsobaric := by
+  unfold checkGibbsPhaseRule
+  simp
+
+theorem gibbs_negative_dof_denied (components phases : Nat) (nonIsobaric : Bool)
+    (hneg : gibbsDegreesOfFreedom components phases nonIsobaric < 0) :
+    checkGibbsPhaseRule components phases nonIsobaric = false := by
+  unfold checkGibbsPhaseRule
+  simp
+  omega
+
+/-- Overconstrained phase coexistence (`P > C + 2` non-isobaric, or `P > C + 1` isobaric) yields
+    `F < 0` and is unconditionally denied by `checkGibbsPhaseRule`. -/
+theorem overconstrained_phase_coexistence_denied
+    (components phases : Nat) (nonIsobaric : Bool)
+    (hover : phases > components + (if nonIsobaric then 2 else 1)) :
+    gibbsDegreesOfFreedom components phases nonIsobaric < 0 ∧
+    checkGibbsPhaseRule components phases nonIsobaric = false := by
+  have hdof : gibbsDegreesOfFreedom components phases nonIsobaric < 0 := by
+    unfold gibbsDegreesOfFreedom gibbsEnvOffset
+    cases nonIsobaric <;> simp at hover ⊢ <;> omega
+  exact ⟨hdof, gibbs_negative_dof_denied components phases nonIsobaric hdof⟩
+
+/-- Elementary reaction step energetics in exact integer J/mol. -/
+structure ElementaryStepThermo where
+  src          : Species
+  dst          : Species
+  deltaG       : Int
+  deltaGDagger : Int
+  deriving DecidableEq, Repr
+
+/-- Cumulative reaction free energy `ΔG_rxn = ∑ ΔG_i` across a reaction pathway. -/
+def cumulativeDeltaG : List ElementaryStepThermo → Int
+  | [] => 0
+  | s :: rest => s.deltaG + cumulativeDeltaG rest
+
+/-- Maximum elementary activation barrier `max_i ΔG‡_i` along a pathway (bounded below by `0`). -/
+def maxStepBarrier : List ElementaryStepThermo → Int
+  | [] => 0
+  | s :: rest => max s.deltaGDagger (maxStepBarrier rest)
+
+/-- Decidable thermodynamic & Eyring-barrier pruning gate (`checkPathwayFeasible`):
+    a non-empty pathway can reach target conversion `η_min` within `t_max` at temperature `T`
+    only if `ΔG_rxn ≤ deltaGMax` (equilibrium ceiling) and `max_i ΔG‡_i ≤ eyringCeiling`
+    (Eyring transition-state ceiling `E_ceiling(T, t_max)`). -/
+def checkPathwayFeasible
+    (steps : List ElementaryStepThermo)
+    (deltaGMax eyringCeiling : Int) : Bool :=
+  decide (steps ≠ [] ∧ cumulativeDeltaG steps ≤ deltaGMax ∧ maxStepBarrier steps ≤ eyringCeiling)
+
+/-- Monotone conversion-viability predicate linking free-energy ceilings to attainable conversion
+    `η(t_max)` (in integer permille `0..1000`): a pathway reaches `etaMinPermille` within `t_max`
+    only when both equilibrium driving force (`ΔG_rxn ≤ deltaGMax`) and Eyring kinetic flux
+    (`maxStepBarrier ≤ eyringCeiling`) are satisfied on a non-empty step sequence. -/
+def CanReachTargetConversion
+    (steps : List ElementaryStepThermo)
+    (deltaGMax eyringCeiling : Int)
+    (etaAttainedPermille etaMinPermille : Nat) : Prop :=
+  steps ≠ [] ∧
+  etaMinPermille ≤ etaAttainedPermille ∧
+  cumulativeDeltaG steps ≤ deltaGMax ∧
+  maxStepBarrier steps ≤ eyringCeiling
+
+theorem cumulativeDeltaG_append (xs ys : List ElementaryStepThermo) :
+    cumulativeDeltaG (xs ++ ys) = cumulativeDeltaG xs + cumulativeDeltaG ys := by
+  induction xs with
+  | nil => simp [cumulativeDeltaG]
+  | cons x rest ih =>
+    simp only [List.cons_append, cumulativeDeltaG, ih]
+    omega
+
+theorem maxStepBarrier_nonneg (steps : List ElementaryStepThermo) :
+    0 ≤ maxStepBarrier steps := by
+  induction steps with
+  | nil => simp [maxStepBarrier]
+  | cons s rest ih =>
+    simp only [maxStepBarrier]
+    omega
+
+theorem mem_le_maxStepBarrier {s : ElementaryStepThermo} {steps : List ElementaryStepThermo}
+    (hmem : s ∈ steps) :
+    s.deltaGDagger ≤ maxStepBarrier steps := by
+  induction steps with
+  | nil => cases hmem
+  | cons hd tl ih =>
+    simp only [List.mem_cons] at hmem
+    simp only [maxStepBarrier]
+    rcases hmem with rfl | htl
+    · omega
+    · have hsub := ih htl
+      omega
+
+theorem maxStepBarrier_append_ge_left (pfx sfx : List ElementaryStepThermo) :
+    maxStepBarrier pfx ≤ maxStepBarrier (pfx ++ sfx) := by
+  induction pfx with
+  | nil =>
+    simp only [List.nil_append, maxStepBarrier]
+    exact maxStepBarrier_nonneg sfx
+  | cons hd tl ih =>
+    simp only [List.cons_append, maxStepBarrier]
+    omega
+
+/-- Endergonic pruning soundness: if cumulative `ΔG_rxn > ΔG_max(T)`, `checkPathwayFeasible`
+    returns `false` and the pathway cannot reach target conversion `η_min`. -/
+theorem pathway_endergonic_exceeds_max_denied
+    (steps : List ElementaryStepThermo) (deltaGMax eyringCeiling : Int)
+    (etaAttained etaMin : Nat)
+    (hend : cumulativeDeltaG steps > deltaGMax) :
+    checkPathwayFeasible steps deltaGMax eyringCeiling = false ∧
+    ¬ CanReachTargetConversion steps deltaGMax eyringCeiling etaAttained etaMin := by
+  constructor
+  · unfold checkPathwayFeasible
+    simp
+    omega
+  · unfold CanReachTargetConversion
+    rintro ⟨_, _, hle, _⟩
+    omega
+
+/-- Eyring ceiling pruning soundness: if any elementary step has activation barrier
+    `ΔG‡ > E_ceiling(T, t_max)`, `checkPathwayFeasible` returns `false` and the pathway
+    cannot reach target conversion `η_min` within `t_max`. -/
+theorem pathway_barrier_exceeds_ceiling_denied
+    (steps : List ElementaryStepThermo) (s : ElementaryStepThermo)
+    (deltaGMax eyringCeiling : Int) (etaAttained etaMin : Nat)
+    (hmem : s ∈ steps) (hbar : s.deltaGDagger > eyringCeiling) :
+    checkPathwayFeasible steps deltaGMax eyringCeiling = false ∧
+    ¬ CanReachTargetConversion steps deltaGMax eyringCeiling etaAttained etaMin := by
+  have hmax : maxStepBarrier steps > eyringCeiling := by
+    have hle := mem_le_maxStepBarrier hmem
+    omega
+  constructor
+  · unfold checkPathwayFeasible
+    simp
+    omega
+  · unfold CanReachTargetConversion
+    rintro ⟨_, _, _, hle⟩
+    omega
+
+/-- Branch-and-bound prefix pruning soundness: once a partial pathway prefix `pfx` has
+    `maxStepBarrier pfx > eyringCeiling`, EVERY continuation `pfx ++ sfx` is guaranteed
+    infeasible (`checkPathwayFeasible = false`), certifying zero false negatives when pruning! -/
+theorem prefix_barrier_pruning_sound
+    (pfx sfx : List ElementaryStepThermo) (deltaGMax eyringCeiling : Int)
+    (hpfx : maxStepBarrier pfx > eyringCeiling) :
+    checkPathwayFeasible (pfx ++ sfx) deltaGMax eyringCeiling = false := by
+  have hge := maxStepBarrier_append_ge_left pfx sfx
+  unfold checkPathwayFeasible
+  simp
+  omega
+
 /-! ## Compile-Time `#guard` Verification Witnesses -/
 
 private def sampleDeck : DeckState :=
@@ -1457,5 +1729,41 @@ private def jumpConcDeck : DeckState :=
            spectralResidualPermille := 40, maxResidualPermille := 100,
            precursorOverlapPermille := 25, maxOverlapPermille := 120,
            signalAboveActivityThresh := false } == .certifiedNegative
+
+-- Wegscheider–Hess cycle closure witnesses: state potential passes, perpetual-motion ML table denied
+private def sampleMu : ChemPotential
+  | 0 => -12000
+  | 1 => -45000
+  | 2 => -28000
+  | _ => 0
+
+#guard checkCycleClosure (reactionDeltaG sampleMu) 0 [1, 2] == true
+
+private def nonConservativeDg : ReactionEnergyTable
+  | 0, 1 => -30000
+  | 1, 2 => -15000
+  | 2, 0 => 20000
+  | _, _ => 0
+
+#guard checkCycleClosure nonConservativeDg 0 [1, 2] == false
+
+-- Gibbs phase rule witnesses: water triple point (C=1, P=3, non-isobaric -> F=0) allowed; P=4 denied
+#guard checkGibbsPhaseRule 1 3 true == true
+#guard checkGibbsPhaseRule 1 4 true == false
+#guard checkGibbsPhaseRule 2 3 false == true
+#guard checkGibbsPhaseRule 2 4 false == false
+
+-- Pathway thermodynamic & Eyring ceiling witnesses
+private def viablePathway : List ElementaryStepThermo :=
+  [ { src := 0, dst := 1, deltaG := -15000, deltaGDagger := 68000 },
+    { src := 1, dst := 2, deltaG := -22000, deltaGDagger := 74000 } ]
+
+private def highBarrierPathway : List ElementaryStepThermo :=
+  [ { src := 0, dst := 1, deltaG := -15000, deltaGDagger := 135000 },
+    { src := 1, dst := 2, deltaG := -22000, deltaGDagger := 74000 } ]
+
+#guard checkPathwayFeasible viablePathway (-5000) 95000 == true
+#guard checkPathwayFeasible highBarrierPathway (-5000) 95000 == false
+#guard checkPathwayFeasible viablePathway (-50000) 95000 == false
 
 end LabRehearsalLean
