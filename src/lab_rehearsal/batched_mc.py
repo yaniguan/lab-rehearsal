@@ -716,12 +716,14 @@ def _fingerprint_steps_and_spec(steps: Any, spec: DeckSpec) -> tuple[Any, ...] |
     """Build an O(len(steps)) hashable cache key without JSON serialization overhead."""
     if type(steps) is not list:
         return None
-    step_keys: list[tuple[tuple[str, Any], ...]] = []
+    step_keys: list[tuple[tuple[str, str, Any], ...]] = []
     for s in steps:
         if type(s) is not dict:
             return None
         try:
-            items = tuple(sorted(s.items()))
+            # Include the value type: True == 1 and 8.0 == 8 hash alike, but the schema
+            # check treats them differently, so they must not share a cached verdict.
+            items = tuple(sorted((k, type(v).__name__, v) for k, v in s.items()))
             hash(items)
         except TypeError:
             return None

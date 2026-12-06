@@ -310,6 +310,8 @@ def main(argv: Sequence[str] | None = None, *, default_demo_dir: Path | None = N
                     backend=b_mode,  # type: ignore[arg-type]
                     device=args.mc_device,
                 )
+                if not mc_report["hardware_gate_approved"]:
+                    all_passed = False
 
         if args.json:
             json_results.append(
@@ -347,6 +349,11 @@ def main(argv: Sequence[str] | None = None, *, default_demo_dir: Path | None = N
                     f"  MC({mc_report['n_rollouts']}): overfill_rate={mc_report['overfill_rate']:.2%}, "
                     f"underflow_rate={mc_report['dead_volume_underflow_rate']:.2%}"
                 )
+                if "hardware_gate_approved" in mc_report:
+                    print(
+                        f"  GATE:     {'PASS' if mc_report['hardware_gate_approved'] else 'FAIL'} "
+                        f"(any_failure CP-UCB={mc_report['clopper_pearson_ucb']['any_failure']:.4f})"
+                    )
             print(f"  WRITE:    run #{res['run_id']} appended to {mem_path}")
 
     if args.json:
