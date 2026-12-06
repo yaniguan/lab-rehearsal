@@ -36,6 +36,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+
+def _resolve_llm_model(model: "str | None") -> str:
+    """Return the explicit model name, else ``$LLM_MODEL``; no vendor model is assumed."""
+    resolved = model or os.environ.get("LLM_MODEL")
+    if not resolved:
+        raise ValueError(
+            "No LLM model configured: pass model=... or set the LLM_MODEL environment variable."
+        )
+    return resolved
+
+
 SCHEMA_VERSION = "autolab-protocol-dag/v1"
 HEADSPACE_FILL_FRACTION_LIMIT = 0.80  # Max 80% liquid fill (>= 20% headspace across all cuts)
 DEFAULT_MAX_ANTOINE_EVAP_FRACTION = 0.25
@@ -1748,12 +1759,12 @@ class OpenAICompatibleReactionClient:
     def __init__(
         self,
         *,
-        model: str = "gpt-4o-mini",
+        model: str | None = None,
         api_key: str | None = None,
         base_url: str | None = None,
         timeout_s: float = 30.0,
     ) -> None:
-        self.model = model
+        self.model = _resolve_llm_model(model)
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "")
         self.base_url = (base_url or os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
         self.timeout_s = timeout_s
@@ -1805,8 +1816,8 @@ class OpenAICompatibleReactionClient:
 class GeminiReactionClient:
     """Stdlib HTTPS Google Gemini JSON-schema client for synthesis prose compilation."""
 
-    def __init__(self, *, model: str = "gemini-2.5-flash", api_key: str | None = None, timeout_s: float = 30.0) -> None:
-        self.model = model
+    def __init__(self, *, model: str | None = None, api_key: str | None = None, timeout_s: float = 30.0) -> None:
+        self.model = _resolve_llm_model(model)
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "")
         self.timeout_s = timeout_s
 
@@ -1846,8 +1857,8 @@ class GeminiReactionClient:
 class AnthropicReactionClient:
     """Stdlib HTTPS Anthropic structured tool-JSON client for synthesis prose compilation."""
 
-    def __init__(self, *, model: str = "claude-sonnet-4-20250514", api_key: str | None = None, timeout_s: float = 30.0) -> None:
-        self.model = model
+    def __init__(self, *, model: str | None = None, api_key: str | None = None, timeout_s: float = 30.0) -> None:
+        self.model = _resolve_llm_model(model)
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
         self.timeout_s = timeout_s
 

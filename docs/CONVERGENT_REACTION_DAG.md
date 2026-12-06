@@ -27,7 +27,7 @@ flowchart TD
 - Synthesizes Bernstein `RAW`/`WAR`/`WAW` vessel hazard edges, applies lag-preserving transitive reduction, and computes `topological_ranks()`, `depth_layers()`, and `critical_path_s`.
 
 ### 2. `LLMReactionDAGCompiler` & CEGAR Safety-Repair Loop
-- **Pluggable Backends**: Stdlib HTTPS JSON-schema clients (`OpenAICompatibleReactionClient`, `GeminiReactionClient`, `AnthropicReactionClient`) plus `OfflineChemistryProseBackend`.
+- **Pluggable Backends**: Stdlib HTTPS JSON-schema clients (`OpenAICompatibleReactionClient`, `GeminiReactionClient`, `AnthropicReactionClient`) plus `OfflineChemistryProseBackend`. HTTP LLM backends have no default model: pass `model=...` (or `--model`) or set the `LLM_MODEL` environment variable.
 - **Passive-Voice Experimental-Section Inversion**: Parses journal-style experimental paragraphs (*"To an ice-cooled solution of ketone 1 (5.0 mL THF) in Flask B was added dropwise a freshly prepared solution of RMgBr (prepared separately in Flask A from Mg turnings and 10.0 mL Et2O at RT for 30 min)..."*) into two genuinely parallel upstream branches (`flask_A` and `flask_B`) joining at `cannula_transfer`, normalizing `"RT"` (`25 C`), `"ice-cooled"` (`0 C`), and `"dry ice/acetone"` (`-78 C`).
 - **Fail-Closed Hazard Gate**: Rejects unspecified reagent volumes (`UnspecifiedReagentVolumeError`) and dangerous water-into-organometallic quench inversions (`IncompatibleQuenchInversionError`).
 - **CEGAR Repair**: Iteratively feeds `FormalReactionDAGVerifier` counterexamples back to repair inverted draft edges, missing Bernstein edges, unlocked vessel sizing, and missing quench lag bounds.
