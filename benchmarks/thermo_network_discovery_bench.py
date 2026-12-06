@@ -143,7 +143,7 @@ def run_benchmark(
     try_again_summary = _run_try_again_suite(n_cases=12, seed=seed)
 
     return {
-        "benchmark": "thermo_network_100x_bench",
+        "benchmark": "thermo_network_discovery_bench",
         "network": {
             "n_species": formal_rep.n_species,
             "n_elementary_steps": formal_rep.n_elementary_steps,

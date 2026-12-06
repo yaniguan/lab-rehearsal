@@ -15,7 +15,7 @@ for _p in (str(SRC_DIR), str(REPO_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from benchmarks.thermo_network_100x_bench import run_benchmark  # noqa: E402
+from benchmarks.thermo_network_discovery_bench import run_benchmark  # noqa: E402
 from lab_rehearsal.formal_thermo_discovery import (  # noqa: E402
     CatalyticCycleProposal,
     ElementaryStepInt,

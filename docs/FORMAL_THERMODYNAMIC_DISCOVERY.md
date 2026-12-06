@@ -46,7 +46,7 @@ Reproduce via:
 
 ```bash
 python -m lab_rehearsal.formal_thermo_discovery --compare-baseline
-python benchmarks/thermo_network_100x_bench.py
+python benchmarks/thermo_network_discovery_bench.py
 ```
 
 | Metric | Unpruned Stiff ODE Baseline | Formal Hodge + Eyring B&B | Improvement / Verdict |
