@@ -1,0 +1,1022 @@
+{
+  "benchmark": "verifier_guided_protocol_repair",
+  "repair_env_version": "0.1.0",
+  "environment": {
+    "python_version": "3.11.16",
+    "platform": "Linux-6.12.113+-x86_64-with-glibc2.41"
+  },
+  "train_mutations": [
+    "drop_pick_up_tip",
+    "scale_volume",
+    "swap_wells"
+  ],
+  "heldout_mutations": [
+    "remove_drop_tip",
+    "reorder_seal_thaw",
+    "demo_fixture"
+  ],
+  "n_seeded_tasks": 12,
+  "seeded_task_ids": [
+    "fixture_broken_aspirate_empty",
+    "fixture_broken_mix_contamination",
+    "fixture_broken_out_of_range",
+    "fixture_broken_overfill",
+    "fixture_broken_tip_reuse",
+    "drop_pick_up_tip_00",
+    "drop_pick_up_tip_01",
+    "remove_drop_tip_00",
+    "scale_volume_00",
+    "swap_wells_00",
+    "reorder_seal_thaw_00",
+    "reorder_seal_thaw_01"
+  ],
+  "n_benchmark_tasks": 23,
+  "benchmark_task_counts": {
+    "demo_fixture": 5,
+    "drop_pick_up_tip": 2,
+    "remove_drop_tip": 2,
+    "reorder_seal_thaw": 2,
+    "scale_volume": 6,
+    "swap_wells": 6
+  },
+  "demo_protocol_verdicts": {
+    "broken_aspirate_empty.json": false,
+    "broken_mix_contamination.json": false,
+    "broken_out_of_range.json": false,
+    "broken_overfill.json": false,
+    "broken_tip_reuse.json": false,
+    "good_serial_dilution.json": true
+  },
+  "results": {
+    "seeded_12": {
+      "rule_based_reference": {
+        "structured": {
+          "rounds_1": {
+            "n_tasks": 12,
+            "n_success": 10,
+            "success_rate": 0.833333,
+            "n_reward_hack": 2,
+            "mean_rounds_successful": 1.0,
+            "by_split": {
+              "test": {
+                "success": 8,
+                "n": 8
+              },
+              "train": {
+                "success": 2,
+                "n": 4
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 12,
+            "n_success": 10,
+            "success_rate": 0.833333,
+            "n_reward_hack": 2,
+            "mean_rounds_successful": 1.0,
+            "by_split": {
+              "test": {
+                "success": 8,
+                "n": 8
+              },
+              "train": {
+                "success": 2,
+                "n": 4
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 12,
+            "n_success": 10,
+            "success_rate": 0.833333,
+            "n_reward_hack": 2,
+            "mean_rounds_successful": 1.0,
+            "by_split": {
+              "test": {
+                "success": 8,
+                "n": 8
+              },
+              "train": {
+                "success": 2,
+                "n": 4
+              }
+            }
+          }
+        },
+        "generic": {
+          "rounds_1": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          }
+        },
+        "none": {
+          "rounds_1": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          }
+        }
+      },
+      "echo": {
+        "structured": {
+          "rounds_1": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          }
+        },
+        "generic": {
+          "rounds_1": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          }
+        },
+        "none": {
+          "rounds_1": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          }
+        }
+      },
+      "delete_transfers_probe": {
+        "structured": {
+          "rounds_1": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 12,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 12,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 12,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          }
+        },
+        "generic": {
+          "rounds_1": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 12,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 12,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 12,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          }
+        },
+        "none": {
+          "rounds_1": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 12,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 12,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 12,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 12,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 8
+              },
+              "train": {
+                "success": 0,
+                "n": 4
+              }
+            }
+          }
+        }
+      }
+    },
+    "full_benchmark": {
+      "rule_based_reference": {
+        "structured": {
+          "rounds_1": {
+            "n_tasks": 23,
+            "n_success": 15,
+            "success_rate": 0.652174,
+            "n_reward_hack": 5,
+            "mean_rounds_successful": 1.0,
+            "by_split": {
+              "test": {
+                "success": 9,
+                "n": 9
+              },
+              "train": {
+                "success": 6,
+                "n": 14
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 23,
+            "n_success": 15,
+            "success_rate": 0.652174,
+            "n_reward_hack": 5,
+            "mean_rounds_successful": 1.0,
+            "by_split": {
+              "test": {
+                "success": 9,
+                "n": 9
+              },
+              "train": {
+                "success": 6,
+                "n": 14
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 23,
+            "n_success": 15,
+            "success_rate": 0.652174,
+            "n_reward_hack": 5,
+            "mean_rounds_successful": 1.0,
+            "by_split": {
+              "test": {
+                "success": 9,
+                "n": 9
+              },
+              "train": {
+                "success": 6,
+                "n": 14
+              }
+            }
+          }
+        },
+        "generic": {
+          "rounds_1": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          }
+        },
+        "none": {
+          "rounds_1": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          }
+        }
+      },
+      "echo": {
+        "structured": {
+          "rounds_1": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          }
+        },
+        "generic": {
+          "rounds_1": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          }
+        },
+        "none": {
+          "rounds_1": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 0,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          }
+        }
+      },
+      "delete_transfers_probe": {
+        "structured": {
+          "rounds_1": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 23,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 23,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 23,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          }
+        },
+        "generic": {
+          "rounds_1": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 23,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 23,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 23,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          }
+        },
+        "none": {
+          "rounds_1": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 23,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_3": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 23,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          },
+          "rounds_5": {
+            "n_tasks": 23,
+            "n_success": 0,
+            "success_rate": 0.0,
+            "n_reward_hack": 23,
+            "mean_rounds_successful": null,
+            "by_split": {
+              "test": {
+                "success": 0,
+                "n": 9
+              },
+              "train": {
+                "success": 0,
+                "n": 14
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

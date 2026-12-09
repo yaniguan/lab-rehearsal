@@ -40,6 +40,8 @@ lab-rehearsal/
 │   ├── calm_twin_calibrator.py           # Context-Adaptive Digital Twin (CALM-DT) & Rusty-SOP gate
 │   └── certified_negative_ledger.py      # 4-way causal attribution & hash-chained negative ledger
 ├── demo/
+│   ├── calibration/
+│   │   └── synthetic_gravimetric_log.csv # Public synthetic balance log (8 channels, known noise)
 │   ├── memory/
 │   │   └── runs.jsonl                    # Reference 2-pass structured episodic run history (12 runs)
 │   ├── protocols/
@@ -58,29 +60,42 @@ lab-rehearsal/
 │   ├── Main.lean                         # Compiled CLI runner (`lab-rehearsal-check`) for `checkRehearsal`
 │   └── lakefile.toml                     # Lake package manifest building library & CLI checker
 ├── results/
-│   └── r08_monte_carlo_squeeze.json      # R08 1,024-world batched Monte Carlo latency & risk receipt
+│   ├── deck_collision_suite.json         # Deck collision/reachability gate scores & latency (#44)
+│   ├── noise_profile_calibration.json    # Fitted pipetting noise profile, held-out W1 gates (#43)
+│   ├── r08_monte_carlo_squeeze.json      # R08 1,024-world batched Monte Carlo latency & risk receipt
+│   └── repair_env_reference.json         # Repair-environment reference & probe policies (#45)
 ├── schema/
 │   ├── protocol.schema.json              # Strict JSON Schema for micro-step protocols
 │   └── run_record.schema.json            # Strict JSON Schema for episodic runs.jsonl records
 ├── scripts/
+│   ├── bench_deck_collision.py           # Planted + mutation deck-collision suite & gate latency
+│   ├── bench_noise_profile.py            # Noise-profile fit, held-out gates & 1,024-world replay
 │   ├── bench_r08_monte_carlo_squeeze.py  # 1,024-world sequential vs vectorized SIMD/PyTorch benchmark
 │   ├── check_catalog.py                  # Automated SPDX license, eval_only & markdown URL validator
 │   ├── fetch_open_protocols.py           # Offline/online open-protocol converter & rehearsal runner
-│   └── fetch_opentrons_fixtures.py       # Pinned SHA-256 fetcher & evaluator for 19 Opentrons fixtures
+│   ├── fetch_opentrons_fixtures.py       # Pinned SHA-256 fetcher & evaluator for 19 Opentrons fixtures
+│   └── eval_repair_env.py                # Repair benchmark runner (reference policies or --hf-model)
 ├── src/lab_rehearsal/
 │   ├── __init__.py                       # Public package API
 │   ├── adapters.py                       # Bidirectional stepbot / twinstep / LabLean IR converters
 │   ├── batched_mc.py                     # Vectorized [M, N_wells] NumPy/PyTorch stochastic physics engine
 │   ├── cli.py                            # CLI (--demo, --memory, --fast-deny, --monte-carlo, --mc-backend)
 │   ├── core.py                           # Quantitative deck twin, default-deny gate, and MemoryStore
-│   └── open_datasets.py                  # Opentrons JSON, BioPlanner, FineBio & BioProBench converters
+│   ├── deck_collision.py                 # AABB deck occupancy, travel_z collision & reachability gate
+│   ├── deck_collision_suite.py           # Planted/mutation collision cases & independent labeler
+│   ├── noise_calibration.py              # Versioned pipetting noise profiles from gravimetric logs
+│   ├── open_datasets.py                  # Opentrons JSON, BioPlanner, FineBio & BioProBench converters
+│   └── repair_env.py                     # Deny-reason repair environment, intent checks & mutations
 ├── tests/
 │   ├── fixtures/twinstep_twins.jsonl     # Corrupted/clean twinstep benchmark fixture
 │   ├── test_autolab_wire.py              # autolab-wire/v1 contract & L4_REHEARSAL_BLOCK unit tests
 │   ├── test_community_extensions.py      # CALM-DT, Rusty-SOP, and negative-ledger benchmark tests
 │   ├── test_open_datasets_2026.py        # 2024-2026 open dataset governance & dry-run unit tests
 │   ├── test_phase2_audit_fixes.py        # Phase-2 multi-channel, evaporation & Lean parity tests
+│   ├── test_deck_collision.py            # Deck collision/reachability gate tests
+│   ├── test_noise_calibration.py         # Noise-profile calibration & held-out gate tests
 │   ├── test_r08_batched_mc.py            # Zero-noise parity, Antoine monotonicity & PyTorch/NumPy MC tests
+│   ├── test_repair_env.py                # Repair environment, intent checks & reward tests
 │   └── test_rehearse.py                  # Regression & unit test suite
 ├── autolab_wire.py                       # L4 Auto-Lab 15-repo wire node (process_packet)
 ├── LICENSE                               # MIT License
@@ -201,6 +216,12 @@ Only the good protocol reaches the mock executor; each broken one is stopped by 
 
 - **Physical Tolerances Modeled**: Channel systematic pipette bias (`+-1.5%`) + volume-dependent stroke CV (`>= 2.0%` below `5 uL`), NIST/CRC Antoine vapor-pressure + Raoult's Law volatile solvent evaporation (`acetone`, `acetonitrile`, `ethanol`, `methanol`, `water`, `DMSO`) over open-plate dwell time, V-bottom vs U-bottom vs flat-bottom dead-volume aspiration starvation, wetted-tip meniscus film carryover, and Peltier ramp-rate thermal lag + PID overshoot denaturation.
 - **Default-Deny Statistical Risk Gate**: Computes `P(aspirate_starvation)`, `P(well_overflow)`, `P(concentration_drift > 5%)`, and `P(thermal_denaturation)` together with Rockafellar-Uryasev `CVaR_95` and exact Clopper-Pearson + Wilson score `95%` upper confidence bounds (`hardware_gate_approved`).
+
+## Deck Collision Gate, Fitted Noise Profiles, and Repair Environment
+
+- **Deck collision & reachability (`deck_collision.py`, #44)**: Slot-level AABB model of OT-2 / Flex decks (labware `x/y/zDimension`, module heights, Opentrons arc rule when a step omits `travel_z`, thermocycler / Heater-Shaker deck-conflict rules, 8-channel nozzle footprint). Adds deny reasons `no_collision`, `deck_reachable`, `deck_conflict`; `gated_batched_monte_carlo` skips Monte Carlo when the deck gate denies. `python scripts/bench_deck_collision.py` writes `results/deck_collision_suite.json`.
+- **Fitted pipetting noise (`noise_calibration.py`, #43)**: Versioned `NoiseProfile` fitted from `(channel_id, commanded_uL, weighed_mg, seq)` balance logs, held-out 1-Wasserstein gates vs a mean-only baseline, and `to_mc_config()` for replaying the Monte Carlo suite as an explicit ablation (engine defaults unchanged). Ships a public synthetic fixture in `demo/calibration/`. `python scripts/bench_noise_profile.py` writes `results/noise_profile_calibration.json`.
+- **Repair environment (`repair_env.py`, #45)**: Broken protocol in, deny reasons as text plus a binary or partial-credit reward out, with intent checks on final well volumes and reagent fractions to catch trivial repairs. Mutation benchmark with held-out mutation types; `python scripts/eval_repair_env.py` runs CPU reference policies, `--hf-model <id>` runs an instruct model on a GPU node.
 
 ## Open-Dataset Protocol Rehearsal (`2024`–`2026`)
 
