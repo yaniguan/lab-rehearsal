@@ -1,0 +1,103 @@
+{
+  "benchmark": "deck_collision_reachability_gate",
+  "deck_rules_version": "0.1.0",
+  "environment": {
+    "python_version": "3.11.16",
+    "platform": "Linux-6.12.113+-x86_64-with-glibc2.41"
+  },
+  "planted_suite": {
+    "n_cases": 40,
+    "n_positive": 20,
+    "n_negative": 20,
+    "tp": 20,
+    "fp": 0,
+    "tn": 20,
+    "fn": 0,
+    "recall": 1.0,
+    "precision": 1.0,
+    "by_family": {
+      "planted_collide": {
+        "n": 20,
+        "positives": 20,
+        "agree": 20
+      },
+      "planted_clean": {
+        "n": 20,
+        "positives": 0,
+        "agree": 20
+      }
+    },
+    "mismatches": []
+  },
+  "mutation_suite": {
+    "n_cases": 54,
+    "n_positive": 26,
+    "n_negative": 28,
+    "tp": 26,
+    "fp": 0,
+    "tn": 28,
+    "fn": 0,
+    "recall": 1.0,
+    "precision": 1.0,
+    "by_family": {
+      "tall_rack": {
+        "n": 9,
+        "positives": 1,
+        "agree": 9
+      },
+      "low_travel_z": {
+        "n": 13,
+        "positives": 11,
+        "agree": 13
+      },
+      "thermocycler": {
+        "n": 8,
+        "positives": 4,
+        "agree": 8
+      },
+      "long_tips": {
+        "n": 12,
+        "positives": 4,
+        "agree": 12
+      },
+      "heater_shaker": {
+        "n": 6,
+        "positives": 3,
+        "agree": 6
+      },
+      "multichannel_hs": {
+        "n": 4,
+        "positives": 2,
+        "agree": 4
+      },
+      "multichannel_overhang": {
+        "n": 2,
+        "positives": 1,
+        "agree": 2
+      }
+    },
+    "mismatches": []
+  },
+  "mutation_label_sources": [
+    "arc_out_of_bounds_rule",
+    "deck_conflict_rule",
+    "dense_sampling_oracle",
+    "nozzle_footprint_rule"
+  ],
+  "serial_dilution": {
+    "core_deterministic_approved": true,
+    "deck_gate_approved": true,
+    "combined_approved": true
+  },
+  "latency_p50_ms": {
+    "repeats": 200,
+    "rehearse_verify": 0.5446,
+    "rehearse_verify_plus_deck_gate": 0.6958,
+    "overhead_pct": 27.76
+  },
+  "monte_carlo_behind_gate": {
+    "case": "planted_collide_00",
+    "monte_carlo_skipped": true,
+    "skip_reason": "deck_gate_denied"
+  }
+}
