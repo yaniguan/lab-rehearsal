@@ -217,6 +217,20 @@ Only the good protocol reaches the mock executor; each broken one is stopped by 
 - **Physical Tolerances Modeled**: Channel systematic pipette bias (`+-1.5%`) + volume-dependent stroke CV (`>= 2.0%` below `5 uL`), NIST/CRC Antoine vapor-pressure + Raoult's Law volatile solvent evaporation (`acetone`, `acetonitrile`, `ethanol`, `methanol`, `water`, `DMSO`) over open-plate dwell time, V-bottom vs U-bottom vs flat-bottom dead-volume aspiration starvation, wetted-tip meniscus film carryover, and Peltier ramp-rate thermal lag + PID overshoot denaturation.
 - **Default-Deny Statistical Risk Gate**: Computes `P(aspirate_starvation)`, `P(well_overflow)`, `P(concentration_drift > 5%)`, and `P(thermal_denaturation)` together with Rockafellar-Uryasev `CVaR_95` and exact Clopper-Pearson + Wilson score `95%` upper confidence bounds (`hardware_gate_approved`).
 
+## Duty Cycle & Rehearsed Co-Execution (`lab_rehearsal.coexec`)
+
+A single op-level protocol keeps the pipette busy only between incubations. `lab_rehearsal.coexec` times each op with a documented `TimingModel` and reports the duty cycle. To run several protocols on one pipette it:
+
+- **Splits into atomic blocks.** Each protocol is cut into blocks that cannot be interleaved. A tip cycle (`pick_up_tip` … `drop_tip`) is one block, so another protocol never runs while a tip is mounted.
+- **Classifies incubations.**
+  - `tight_window` (600 s or less): the next block is coupled to the end of the hold, so the pipette is reserved at the deadline.
+  - `flexible_hold`: other protocols run during it.
+- **Rejects well conflicts.** Any well written by one protocol and used by another is a conflict. Reservoirs that are only aspirated from, and waste locations, may be shared.
+- **Re-checks the merged stream.** `rehearse` + `verify` run on the merged step stream, so tips, volumes and contamination are checked for the interleaved trajectory itself. Example: two protocols that together overdraw a shared reservoir are caught.
+- **Exports** the result as `protocol-trajectory/v1` for sequence-model training.
+
+Example: three two-well ELISA-style protocols (20–30 min incubations, then a 2 min tight stop window). Run serially they take 5,128 s; interleaved they take 2,009 s (2.55x). Pipette utilization rises from 5.2% to 13.3%, and the merged stream rehearses clean.
+
 ## Deck Collision Gate, Fitted Noise Profiles, and Repair Environment
 
 - **Deck collision & reachability (`deck_collision.py`, #44)**: Slot-level AABB model of OT-2 / Flex decks (labware `x/y/zDimension`, module heights, Opentrons arc rule when a step omits `travel_z`, thermocycler / Heater-Shaker deck-conflict rules, 8-channel nozzle footprint). Adds deny reasons `no_collision`, `deck_reachable`, `deck_conflict`; `gated_batched_monte_carlo` skips Monte Carlo when the deck gate denies. `python scripts/bench_deck_collision.py` writes `results/deck_collision_suite.json`.
