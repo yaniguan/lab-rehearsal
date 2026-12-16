@@ -1766,4 +1766,983 @@ private def highBarrierPathway : List ElementaryStepThermo :=
 #guard checkPathwayFeasible highBarrierPathway (-5000) 95000 == false
 #guard checkPathwayFeasible viablePathway (-50000) 95000 == false
 
+/-! ## 5. `FuzzyRehearsalIR`: Verifiable Fuzzy-Modal Rehearsal Twin, `Π / N` Tail Detection & Auto-Repair -/
+
+/-- Exact fixed-point closed integer interval `[lo, hi]` (nanoliters `nL`, seconds `s`, tenths of `°C`, shear `s⁻¹`). -/
+@[ext]
+structure FuzzyInterval where
+  lo : Int
+  hi : Int
+  deriving DecidableEq, Repr
+
+def FuzzyInterval.mem (x : Int) (iv : FuzzyInterval) : Prop :=
+  iv.lo ≤ x ∧ x ≤ iv.hi
+
+def FuzzyInterval.add (a b : FuzzyInterval) : FuzzyInterval :=
+  { lo := a.lo + b.lo, hi := a.hi + b.hi }
+
+def FuzzyInterval.sub (a b : FuzzyInterval) : FuzzyInterval :=
+  { lo := a.lo - b.hi, hi := a.hi - b.lo }
+
+def FuzzyInterval.intersect (a b : FuzzyInterval) : Option FuzzyInterval :=
+  if max a.lo b.lo ≤ min a.hi b.hi then
+    some { lo := max a.lo b.lo, hi := min a.hi b.hi }
+  else
+    none
+
+theorem fuzzyInterval_add_mem_sound {a b : FuzzyInterval} {x y : Int}
+    (hx : a.mem x) (hy : b.mem y) : (a.add b).mem (x + y) := by
+  simp only [FuzzyInterval.mem, FuzzyInterval.add] at *
+  omega
+
+theorem fuzzyInterval_sub_mem_sound {a b : FuzzyInterval} {x y : Int}
+    (hx : a.mem x) (hy : b.mem y) : (a.sub b).mem (x - y) := by
+  simp only [FuzzyInterval.mem, FuzzyInterval.sub] at *
+  omega
+
+theorem fuzzyInterval_intersect_none_disjoint {a b : FuzzyInterval}
+    (hnone : FuzzyInterval.intersect a b = none) :
+    ∀ x : Int, ¬(a.mem x ∧ b.mem x) := by
+  unfold FuzzyInterval.intersect at hnone
+  split at hnone
+  · contradiction
+  · intro x ⟨hxa, hxb⟩
+    simp only [FuzzyInterval.mem] at hxa hxb
+    omega
+
+/-- Trapezoidal fuzzy quantity `⟨suppLo, coreLo, coreHi, suppHi⟩` over exact scaled integers:
+    - `[coreLo, coreHi]` (`α = 1000‰`) is the `1`-cut canonical core.
+    - `[suppLo, suppHi]` (`α = 0‰`) is the `0`-cut plausible support envelope. -/
+structure FuzzyVal where
+  suppLo : Int
+  coreLo : Int
+  coreHi : Int
+  suppHi : Int
+  label  : String := "crisp"
+  deriving DecidableEq, Repr
+
+def FuzzyVal.wfB (q : FuzzyVal) : Bool :=
+  decide (q.suppLo ≤ q.coreLo ∧ q.coreLo ≤ q.coreHi ∧ q.coreHi ≤ q.suppHi)
+
+def FuzzyVal.crisp (v : Int) (lbl : String := "crisp") : FuzzyVal :=
+  { suppLo := v, coreLo := v, coreHi := v, suppHi := v, label := lbl }
+
+def FuzzyVal.withTol (v tol : Int) (lbl : String := "tol") : FuzzyVal :=
+  let t : Int := if 0 ≤ tol then tol else 0
+  { suppLo := v - t, coreLo := v, coreHi := v, suppHi := v + t, label := lbl }
+
+def FuzzyVal.coreInterval (q : FuzzyVal) : FuzzyInterval :=
+  { lo := q.coreLo, hi := q.coreHi }
+
+def FuzzyVal.supportInterval (q : FuzzyVal) : FuzzyInterval :=
+  { lo := q.suppLo, hi := q.suppHi }
+
+def FuzzyVal.defuzzCore (q : FuzzyVal) : Int :=
+  (q.coreLo + q.coreHi) / 2
+
+/-- Outward-rounded conservative permille `α`-cut (`alphaPermille ∈ 0..1000`). -/
+def FuzzyVal.alphaCut (q : FuzzyVal) (alphaPermille : Nat) : FuzzyInterval :=
+  { lo := q.suppLo + ((q.coreLo - q.suppLo) * min (alphaPermille : Int) 1000) / 1000
+    hi := q.suppHi - ((q.suppHi - q.coreHi) * min (alphaPermille : Int) 1000) / 1000 }
+
+theorem fuzzyVal_alphaCut_zero (q : FuzzyVal) :
+    q.alphaCut 0 = q.supportInterval := by
+  have hm0 : min ((0 : Nat) : Int) 1000 = 0 := by decide
+  ext <;> simp only [FuzzyVal.alphaCut, FuzzyVal.supportInterval, hm0,
+                     Int.mul_zero, Int.zero_ediv, Int.add_zero, Int.sub_zero]
+
+theorem fuzzyVal_alphaCut_thousand (q : FuzzyVal) :
+    q.alphaCut 1000 = q.coreInterval := by
+  have h1 : ((q.coreLo - q.suppLo) * 1000) / 1000 = q.coreLo - q.suppLo :=
+    Int.mul_ediv_cancel (q.coreLo - q.suppLo) (by decide)
+  have h2 : ((q.suppHi - q.coreHi) * 1000) / 1000 = q.suppHi - q.coreHi :=
+    Int.mul_ediv_cancel (q.suppHi - q.coreHi) (by decide)
+  have hm : min ((1000 : Nat) : Int) 1000 = 1000 := by decide
+  ext <;> simp only [FuzzyVal.alphaCut, FuzzyVal.coreInterval, hm, h1, h2] <;> omega
+
+/-- Fundamental Antitone Nesting Theorem of `α`-cuts:
+    Higher confidence `a2 ≥ a1` yields a strictly nested sub-interval `[q]_{a2} ⊆ [q]_{a1}`. -/
+theorem fuzzyVal_alphaCut_antitone (q : FuzzyVal) (hwf : q.wfB = true)
+    {a1 a2 : Nat} (hle : a1 ≤ a2) :
+    ∀ x : Int, (q.alphaCut a2).mem x → (q.alphaCut a1).mem x := by
+  simp only [FuzzyVal.wfB, decide_eq_true_eq] at hwf
+  intro x hx
+  simp only [FuzzyVal.alphaCut, FuzzyInterval.mem] at *
+  have hmle : min (a1 : Int) 1000 ≤ min (a2 : Int) 1000 := by omega
+  have hd1 : 0 ≤ q.coreLo - q.suppLo := by omega
+  have hd2 : 0 ≤ q.suppHi - q.coreHi := by omega
+  have hmul1 : (q.coreLo - q.suppLo) * min (a1 : Int) 1000 ≤
+               (q.coreLo - q.suppLo) * min (a2 : Int) 1000 :=
+    Int.mul_le_mul_of_nonneg_left hmle hd1
+  have hmul2 : (q.suppHi - q.coreHi) * min (a1 : Int) 1000 ≤
+               (q.suppHi - q.coreHi) * min (a2 : Int) 1000 :=
+    Int.mul_le_mul_of_nonneg_left hmle hd2
+  have hdiv1 : ((q.coreLo - q.suppLo) * min (a1 : Int) 1000) / 1000 ≤
+               ((q.coreLo - q.suppLo) * min (a2 : Int) 1000) / 1000 :=
+    Int.ediv_le_ediv (by decide) hmul1
+  have hdiv2 : ((q.suppHi - q.coreHi) * min (a1 : Int) 1000) / 1000 ≤
+               ((q.suppHi - q.coreHi) * min (a2 : Int) 1000) / 1000 :=
+    Int.ediv_le_ediv (by decide) hmul2
+  omega
+
+theorem fuzzyVal_defuzzCore_mem_core (q : FuzzyVal) (hwf : q.wfB = true) :
+    q.coreInterval.mem q.defuzzCore := by
+  simp only [FuzzyVal.wfB, decide_eq_true_eq] at hwf
+  simp only [FuzzyVal.coreInterval, FuzzyVal.defuzzCore, FuzzyInterval.mem]
+  omega
+
+def FuzzyVal.meet (q1 q2 : FuzzyVal) : Option FuzzyVal :=
+  match FuzzyInterval.intersect q1.supportInterval q2.supportInterval with
+  | none => none
+  | some supp =>
+    match FuzzyInterval.intersect q1.coreInterval q2.coreInterval with
+    | some core =>
+      some { suppLo := supp.lo, coreLo := max supp.lo core.lo,
+             coreHi := min supp.hi core.hi, suppHi := supp.hi,
+             label := q1.label ++ "⊓" ++ q2.label }
+    | none =>
+      some { suppLo := supp.lo, coreLo := supp.lo,
+             coreHi := supp.hi, suppHi := supp.hi,
+             label := q1.label ++ "⊓" ++ q2.label }
+
+theorem fuzzyMeet_none_implies_contradiction {q1 q2 : FuzzyVal}
+    (hnone : FuzzyVal.meet q1 q2 = none) :
+    ∀ x : Int, ¬(q1.supportInterval.mem x ∧ q2.supportInterval.mem x) := by
+  unfold FuzzyVal.meet at hnone
+  cases hs : FuzzyInterval.intersect q1.supportInterval q2.supportInterval with
+  | none => exact fuzzyInterval_intersect_none_disjoint hs
+  | some supp =>
+    rw [hs] at hnone
+    cases hc : FuzzyInterval.intersect q1.coreInterval q2.coreInterval <;>
+      simp [hc] at hnone
+
+def clampFuzzyToCore (q : FuzzyVal) : FuzzyVal :=
+  { suppLo := q.coreLo, coreLo := q.coreLo, coreHi := q.coreHi, suppHi := q.coreHi,
+    label := q.label ++ "[core]" }
+
+theorem clampFuzzyToCore_wf (q : FuzzyVal) (hwf : q.wfB = true) :
+    (clampFuzzyToCore q).wfB = true := by
+  simp [FuzzyVal.wfB, clampFuzzyToCore] at *
+  omega
+
+/-- Grounded wet-lab fuzzy lexicon constants (`nL`, `s`, `0.1 °C`, `s⁻¹`). -/
+def fuzzyRoomTemp : FuzzyVal :=
+  { suppLo := 180, coreLo := 210, coreHi := 240, suppHi := 270, label := "~RT" }
+
+def fuzzyColdRoom : FuzzyVal :=
+  { suppLo := 20, coreLo := 35, coreHi := 50, suppHi := 80, label := "~cold_room" }
+
+def fuzzyOnIce : FuzzyVal :=
+  { suppLo := 0, coreLo := 0, coreHi := 20, suppHi := 40, label := "~on_ice" }
+
+def fuzzyBody37C : FuzzyVal :=
+  { suppLo := 365, coreLo := 368, coreHi := 372, suppHi := 375, label := "~37C" }
+
+def fuzzyOvernight : FuzzyVal :=
+  { suppLo := 28800, coreLo := 43200, coreHi := 50400, suppHi := 64800, label := "~overnight(8-18h)" }
+
+def fuzzyBrieflyWash : FuzzyVal :=
+  { suppLo := 10, coreLo := 20, coreHi := 45, suppHi := 90, label := "~briefly_wash" }
+
+def fuzzyBrieflyDry : FuzzyVal :=
+  { suppLo := 180, coreLo := 600, coreHi := 900, suppHi := 1200, label := "~briefly_dry" }
+
+def fuzzyImmediatelyLag : FuzzyVal :=
+  { suppLo := 0, coreLo := 0, coreHi := 5, suppHi := 15, label := "~immediately" }
+
+def fuzzyGentlyMix : FuzzyVal :=
+  { suppLo := 40, coreLo := 80, coreHi := 160, suppHi := 240, label := "~gently" }
+
+def fuzzyWellMix : FuzzyVal :=
+  { suppLo := 180, coreLo := 300, coreHi := 500, suppHi := 750, label := "~mix_well" }
+
+def fuzzyVigorouslyVortex : FuzzyVal :=
+  { suppLo := 800, coreLo := 1200, coreHi := 1800, suppHi := 2500, label := "~vigorously" }
+
+/-- Biological cargo shear-fragility classes (`maxShear` in `s⁻¹`). -/
+inductive CargoFragility where
+  | robustBuffer
+  | proteinComplex
+  | fragileGenomicOrCell
+  deriving DecidableEq, Repr
+
+def CargoFragility.maxShear : CargoFragility → Int
+  | .robustBuffer         => 3000
+  | .proteinComplex       => 600
+  | .fragileGenomicOrCell => 350
+
+structure FuzzyWellSpec where
+  wellId    : Nat
+  name      : String := ""
+  initVolNl : Int
+  deadVolNl : Int
+  capVolNl  : Int
+  sealed    : Bool := false
+  frozen    : Bool := false
+  sealable  : Bool := true
+  isWaste   : Bool := false
+  fragility : CargoFragility := .robustBuffer
+  deriving DecidableEq, Repr
+
+inductive FuzzyRehearsalStep where
+  | pickTip
+  | dropTip
+  | aspirate (srcId : Nat) (volNl : FuzzyVal) (pipTolNl : Int := 0)
+  | dispense (dstId : Nat) (volNl : FuzzyVal) (pipTolNl : Int := 0)
+  | transfer (srcId dstId : Nat) (volNl : FuzzyVal) (pipTolNl : Int := 0)
+             (lagS : FuzzyVal := FuzzyVal.crisp 0) (maxQuenchLagS : Option Int := none)
+  | mix (wellId : Nat) (volNl : FuzzyVal) (shearRate : FuzzyVal) (strokes : FuzzyVal)
+  | sealWell (wellId : Nat)
+  | thawWell (wellId : Nat)
+  | incubate (wellId : Nat) (tempDeciC : FuzzyVal) (durS : FuzzyVal) (evapNlPerHour : Int := 1500)
+  deriving DecidableEq, Repr
+
+structure FuzzyRehearsalProg where
+  name     : String
+  wells    : List FuzzyWellSpec
+  steps    : List FuzzyRehearsalStep
+  pipMinNl : Int := 1000
+  pipMaxNl : Int := 300000
+  deriving DecidableEq, Repr
+
+/-- Conservative outward-rounded unsealed thermal evaporation interval (`nL`). -/
+def evapInterval (sealed : Bool) (evapNlPerHour : Int) (durIv : FuzzyInterval) : FuzzyInterval :=
+  if sealed || evapNlPerHour ≤ 0 then
+    { lo := 0, hi := 0 }
+  else
+    { lo := (evapNlPerHour * max 0 durIv.lo) / 3600
+      hi := (evapNlPerHour * max 0 durIv.hi + 3599) / 3600 }
+
+/-- Enclosure soundness of `evapInterval`: for every concrete duration `t ∈ durIv` (`0 ≤ t`),
+    actual integer evaporation loss `(rate * t) / 3600` lies inside `evapInterval sealed rate durIv`. -/
+theorem evapInterval_sound (sealed : Bool) (rate t : Int) (durIv : FuzzyInterval)
+    (ht0 : 0 ≤ t) (ht : durIv.mem t) :
+    (evapInterval sealed rate durIv).mem
+      (if sealed || rate ≤ 0 then 0 else (rate * t) / 3600) := by
+  unfold evapInterval
+  by_cases hcond : (sealed || decide (rate ≤ 0)) = true
+  · simp [hcond, FuzzyInterval.mem]
+  · simp [hcond, FuzzyInterval.mem]
+    simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hcond
+    have hrate : 0 ≤ rate := by omega
+    simp only [FuzzyInterval.mem] at ht
+    have hlo_t : max 0 durIv.lo ≤ t := by omega
+    have hhi_t : t ≤ max 0 durIv.hi := by omega
+    have hm1 : rate * max 0 durIv.lo ≤ rate * t :=
+      Int.mul_le_mul_of_nonneg_left hlo_t hrate
+    have hm2_base : rate * t ≤ rate * max 0 durIv.hi :=
+      Int.mul_le_mul_of_nonneg_left hhi_t hrate
+    have hm2 : rate * t ≤ rate * max 0 durIv.hi + 3599 := by omega
+    exact ⟨Int.ediv_le_ediv (by decide) hm1, Int.ediv_le_ediv (by decide) hm2⟩
+
+structure FuzzyWellRuntime where
+  volNl     : FuzzyInterval
+  deadVolNl : Int
+  capVolNl  : Int
+  sealed    : Bool
+  frozen    : Bool
+  sealable  : Bool
+  isWaste   : Bool
+  fragility : CargoFragility
+  deriving DecidableEq, Repr
+
+inductive FuzzyTipRuntime where
+  | noTip
+  | mountedTip (pistonIv : FuzzyInterval) (liquidIv : FuzzyInterval)
+  deriving DecidableEq, Repr
+
+structure FuzzyDeckRuntime where
+  wells    : List (Nat × FuzzyWellRuntime)
+  tip      : FuzzyTipRuntime
+  pipMinNl : Int
+  pipMaxNl : Int
+  deriving DecidableEq, Repr
+
+def initFuzzyWellRuntime (w : FuzzyWellSpec) : FuzzyWellRuntime :=
+  { volNl     := { lo := w.initVolNl, hi := w.initVolNl }
+    deadVolNl := w.deadVolNl
+    capVolNl  := w.capVolNl
+    sealed    := w.sealed
+    frozen    := w.frozen
+    sealable  := w.sealable
+    isWaste   := w.isWaste
+    fragility := w.fragility }
+
+def findFuzzyWell (st : List (Nat × FuzzyWellRuntime)) (wid : Nat) : Option FuzzyWellRuntime :=
+  (st.find? (fun p => p.1 == wid)).map Prod.snd
+
+def updateFuzzyWell (st : List (Nat × FuzzyWellRuntime)) (wid : Nat) (ws : FuzzyWellRuntime) :
+    List (Nat × FuzzyWellRuntime) :=
+  st.map (fun p => if p.1 == wid then (wid, ws) else p)
+
+/-- Execute one `FuzzyRehearsalStep` over the abstract `α`-cut deck twin. -/
+def stepFuzzyRehearsalAtAlpha (alphaPermille : Nat) (deck : FuzzyDeckRuntime)
+    (step : FuzzyRehearsalStep) : Except RegimeViolation FuzzyDeckRuntime :=
+  match step with
+  | .pickTip =>
+    match deck.tip with
+    | .noTip => .ok { deck with tip := .mountedTip { lo := 0, hi := 0 } { lo := 0, hi := 0 } }
+    | .mountedTip _ _ =>
+      .error { rule := "fuzzy_pick_tip_requires_empty_mount",
+               detail := "cannot pickTip while a tip is already mounted" }
+
+  | .dropTip =>
+    match deck.tip with
+    | .noTip =>
+      .error { rule := "fuzzy_drop_tip_requires_mounted_tip",
+               detail := "cannot dropTip when no tip is mounted" }
+    | .mountedTip pv _ =>
+      if pv.hi > 0 || pv.lo < 0 then
+        .error { rule := "fuzzy_drop_tip_nonempty_barrel",
+                 detail := s!"cannot dropTip with non-zero piston volume [{pv.lo}, {pv.hi}] nL" }
+      else
+        .ok { deck with tip := .noTip }
+
+  | .aspirate srcId vol pipTol =>
+    if !vol.wfB then
+      .error { rule := "fuzzy_malformed_trapezoid", detail := s!"malformed FuzzyVal on aspirate({srcId})" }
+    else
+      match deck.tip, findFuzzyWell deck.wells srcId with
+      | .noTip, _ =>
+        .error { rule := "fuzzy_tip_present", detail := "aspirate requires a mounted tip" }
+      | _, none =>
+        .error { rule := "fuzzy_known_well_id", detail := s!"undeclared source well {srcId}" }
+      | .mountedTip pv lv, some src =>
+        if src.frozen then
+          .error { rule := "fuzzy_thawed_before_pipetting", detail := s!"source well {srcId} is frozen" }
+        else if src.sealed then
+          .error { rule := "fuzzy_unsealed_before_pipetting", detail := s!"source well {srcId} is sealed" }
+        else if src.isWaste then
+          .error { rule := "fuzzy_no_aspirate_from_waste", detail := s!"cannot aspirate from waste well {srcId}" }
+        else
+          let tol : Int := max 0 pipTol
+          let baseIv := vol.alphaCut alphaPermille
+          let effIv : FuzzyInterval := { lo := baseIv.lo - tol, hi := baseIv.hi + tol }
+          let newPiston := pv.add baseIv
+          let newLiquid := lv.add effIv
+          let newSrcVol := src.volNl.sub effIv
+          if effIv.lo < deck.pipMinNl || effIv.hi > deck.pipMaxNl then
+            .error { rule := "fuzzy_pipette_volume_range",
+                     detail := s!"aspirate envelope [{effIv.lo}, {effIv.hi}] nL outside [{deck.pipMinNl}, {deck.pipMaxNl}]" }
+          else if newLiquid.hi > deck.pipMaxNl then
+            .error { rule := "fuzzy_pipette_barrel_capacity",
+                     detail := s!"barrel max {newLiquid.hi} nL exceeds pipMax {deck.pipMaxNl} nL" }
+          else if newSrcVol.lo < src.deadVolNl then
+            .error { rule := "fuzzy_source_dead_volume_underflow",
+                     detail := s!"well {srcId} post-aspirate min {newSrcVol.lo} nL < deadVol {src.deadVolNl} nL at α={alphaPermille}‰" }
+          else
+            .ok { deck with
+                  wells := updateFuzzyWell deck.wells srcId { src with volNl := newSrcVol }
+                  tip   := .mountedTip newPiston newLiquid }
+
+  | .dispense dstId vol pipTol =>
+    if !vol.wfB then
+      .error { rule := "fuzzy_malformed_trapezoid", detail := s!"malformed FuzzyVal on dispense({dstId})" }
+    else
+      match deck.tip, findFuzzyWell deck.wells dstId with
+      | .noTip, _ =>
+        .error { rule := "fuzzy_tip_present", detail := "dispense requires a mounted tip" }
+      | _, none =>
+        .error { rule := "fuzzy_known_well_id", detail := s!"undeclared dest well {dstId}" }
+      | .mountedTip pv lv, some dst =>
+        if dst.frozen then
+          .error { rule := "fuzzy_thawed_before_pipetting", detail := s!"dest well {dstId} is frozen" }
+        else if dst.sealed then
+          .error { rule := "fuzzy_unsealed_before_pipetting", detail := s!"dest well {dstId} is sealed" }
+        else
+          let tol : Int := max 0 pipTol
+          let baseIv := vol.alphaCut alphaPermille
+          let effIv : FuzzyInterval := { lo := baseIv.lo - tol, hi := baseIv.hi + tol }
+          let nextPivLo : Int := pv.lo - baseIv.hi
+          let nextPivHi : Int := pv.hi - baseIv.lo
+          if effIv.lo < deck.pipMinNl || effIv.hi > deck.pipMaxNl then
+            .error { rule := "fuzzy_pipette_volume_range",
+                     detail := s!"dispense envelope [{effIv.lo}, {effIv.hi}] nL outside [{deck.pipMinNl}, {deck.pipMaxNl}]" }
+          else if nextPivLo < 0 then
+            .error { rule := "fuzzy_enough_barrel_liquid",
+                     detail := s!"barrel underflow on dispense into well {dstId}: min piston {pv.lo} < max dispense {baseIv.hi}" }
+          else
+            let fullBlowout := nextPivLo == 0 && nextPivHi == 0
+            let deliveredIv : FuzzyInterval := if fullBlowout then lv else effIv
+            let nextLiv : FuzzyInterval :=
+              if fullBlowout then { lo := 0, hi := 0 }
+              else { lo := max 0 (lv.lo - effIv.hi), hi := max 0 (lv.hi - effIv.lo) }
+            if !fullBlowout && lv.lo < effIv.hi then
+              .error { rule := "fuzzy_multi_dispense_tolerance_underflow",
+                       detail := s!"multi-dispense barrel min {lv.lo} nL < worst-case stroke {effIv.hi} nL without disposal reserve" }
+            else
+              let newDstVol := dst.volNl.add deliveredIv
+              if newDstVol.hi > dst.capVolNl then
+                .error { rule := "fuzzy_well_capacity_overflow",
+                         detail := s!"well {dstId} post-dispense max {newDstVol.hi} nL > cap {dst.capVolNl} nL at α={alphaPermille}‰" }
+              else
+                .ok { deck with
+                      wells := updateFuzzyWell deck.wells dstId { dst with volNl := newDstVol }
+                      tip   := .mountedTip { lo := nextPivLo, hi := max 0 nextPivHi } nextLiv }
+
+  | .transfer srcId dstId vol pipTol lag maxLagOpt =>
+    if !vol.wfB || !lag.wfB then
+      .error { rule := "fuzzy_malformed_trapezoid", detail := s!"malformed FuzzyVal on transfer({srcId}->{dstId})" }
+    else if srcId == dstId then
+      .error { rule := "fuzzy_distinct_transfer_wells", detail := s!"self-transfer on well {srcId} disallowed" }
+    else
+      match deck.tip, findFuzzyWell deck.wells srcId, findFuzzyWell deck.wells dstId with
+      | .noTip, _, _ =>
+        .error { rule := "fuzzy_tip_present", detail := "transfer requires a mounted tip" }
+      | _, none, _ =>
+        .error { rule := "fuzzy_known_well_id", detail := s!"undeclared source well {srcId}" }
+      | _, _, none =>
+        .error { rule := "fuzzy_known_well_id", detail := s!"undeclared dest well {dstId}" }
+      | .mountedTip pv _, some src, some dst =>
+        if pv.hi > 0 then
+          .error { rule := "fuzzy_transfer_requires_empty_barrel",
+                   detail := "atomic transfer requires an empty pipette barrel" }
+        else if src.frozen || dst.frozen then
+          .error { rule := "fuzzy_thawed_before_pipetting", detail := "cannot transfer with frozen well" }
+        else if src.sealed || dst.sealed then
+          .error { rule := "fuzzy_unsealed_before_pipetting", detail := "cannot transfer across sealed well" }
+        else if src.isWaste then
+          .error { rule := "fuzzy_no_aspirate_from_waste", detail := s!"cannot transfer from waste well {srcId}" }
+        else
+          let tol : Int := max 0 pipTol
+          let baseIv := vol.alphaCut alphaPermille
+          let effIv : FuzzyInterval := { lo := baseIv.lo - tol, hi := baseIv.hi + tol }
+          let newSrcVol := src.volNl.sub effIv
+          let newDstVol := dst.volNl.add effIv
+          if effIv.lo < deck.pipMinNl || effIv.hi > deck.pipMaxNl then
+            .error { rule := "fuzzy_pipette_volume_range",
+                     detail := s!"transfer envelope [{effIv.lo}, {effIv.hi}] nL outside [{deck.pipMinNl}, {deck.pipMaxNl}]" }
+          else if newSrcVol.lo < src.deadVolNl then
+            .error { rule := "fuzzy_source_dead_volume_underflow",
+                     detail := s!"well {srcId} post-transfer min {newSrcVol.lo} nL < deadVol {src.deadVolNl} nL at α={alphaPermille}‰" }
+          else if newDstVol.hi > dst.capVolNl then
+            .error { rule := "fuzzy_well_capacity_overflow",
+                     detail := s!"well {dstId} post-transfer max {newDstVol.hi} nL > cap {dst.capVolNl} nL at α={alphaPermille}‰" }
+          else
+            match maxLagOpt with
+            | some maxLag =>
+              let lagHi := (lag.alphaCut alphaPermille).hi
+              if lagHi > maxLag then
+                .error { rule := "fuzzy_quench_lag_exceeded",
+                         detail := s!"transfer/quench lag {lagHi} s exceeds deadline {maxLag} s at α={alphaPermille}‰" }
+              else
+                let w1 := updateFuzzyWell deck.wells srcId { src with volNl := newSrcVol }
+                let w2 := updateFuzzyWell w1 dstId { dst with volNl := newDstVol }
+                .ok { deck with wells := w2 }
+            | none =>
+              let w1 := updateFuzzyWell deck.wells srcId { src with volNl := newSrcVol }
+              let w2 := updateFuzzyWell w1 dstId { dst with volNl := newDstVol }
+              .ok { deck with wells := w2 }
+
+  | .mix wid vol shear strokes =>
+    if !vol.wfB || !shear.wfB || !strokes.wfB then
+      .error { rule := "fuzzy_malformed_trapezoid", detail := s!"malformed FuzzyVal on mix({wid})" }
+    else
+      match deck.tip, findFuzzyWell deck.wells wid with
+      | .noTip, _ =>
+        .error { rule := "fuzzy_tip_present", detail := "mix requires a mounted tip" }
+      | _, none =>
+        .error { rule := "fuzzy_known_well_id", detail := s!"undeclared well {wid}" }
+      | .mountedTip _ _, some ws =>
+        if ws.frozen then
+          .error { rule := "fuzzy_thawed_before_pipetting", detail := s!"cannot mix frozen well {wid}" }
+        else if ws.sealed then
+          .error { rule := "fuzzy_unsealed_before_pipetting", detail := s!"cannot mix sealed well {wid}" }
+        else
+          let volIv := vol.alphaCut alphaPermille
+          let shearIv := shear.alphaCut alphaPermille
+          let strokeIv := strokes.alphaCut alphaPermille
+          if volIv.lo < deck.pipMinNl || volIv.hi > deck.pipMaxNl then
+            .error { rule := "fuzzy_pipette_volume_range",
+                     detail := s!"mix stroke volume [{volIv.lo}, {volIv.hi}] nL outside pipette bounds" }
+          else if ws.volNl.lo < ws.deadVolNl + volIv.hi then
+            .error { rule := "fuzzy_mix_dead_volume_underflow",
+                     detail := s!"well {wid} min volume {ws.volNl.lo} nL insufficient for mix stroke {volIv.hi} nL + deadVol {ws.deadVolNl} nL" }
+          else if shearIv.hi > ws.fragility.maxShear then
+            .error { rule := "fuzzy_cargo_shear_exceeded",
+                     detail := s!"mix shear {shearIv.hi} s⁻¹ exceeds cargo limit {ws.fragility.maxShear} s⁻¹ on well {wid}" }
+          else if strokeIv.lo < 2 then
+            .error { rule := "fuzzy_insufficient_mix_strokes",
+                     detail := s!"mix stroke lower bound {strokeIv.lo} < 2 on well {wid}" }
+          else
+            .ok deck
+
+  | .sealWell wid =>
+    match findFuzzyWell deck.wells wid with
+    | none => .error { rule := "fuzzy_known_well_id", detail := s!"undeclared well {wid}" }
+    | some ws =>
+      if !ws.sealable then
+        .error { rule := "fuzzy_well_not_sealable",
+                 detail := s!"well {wid} requires aerobic/gas-permeable open state and cannot be sealed" }
+      else if ws.sealed then
+        .error { rule := "fuzzy_already_sealed", detail := s!"well {wid} is already sealed" }
+      else
+        .ok { deck with wells := updateFuzzyWell deck.wells wid { ws with sealed := true } }
+
+  | .thawWell wid =>
+    match findFuzzyWell deck.wells wid with
+    | none => .error { rule := "fuzzy_known_well_id", detail := s!"undeclared well {wid}" }
+    | some ws =>
+      if !ws.frozen then
+        .error { rule := "fuzzy_thaw_requires_frozen", detail := s!"well {wid} is already thawed" }
+      else
+        .ok { deck with wells := updateFuzzyWell deck.wells wid { ws with frozen := false } }
+
+  | .incubate wid temp dur evapRate =>
+    if !temp.wfB || !dur.wfB then
+      .error { rule := "fuzzy_malformed_trapezoid", detail := s!"malformed FuzzyVal on incubate({wid})" }
+    else
+      match findFuzzyWell deck.wells wid with
+      | none => .error { rule := "fuzzy_known_well_id", detail := s!"undeclared well {wid}" }
+      | some ws =>
+        let tempIv := temp.alphaCut alphaPermille
+        let durIv := dur.alphaCut alphaPermille
+        if durIv.lo < 0 then
+          .error { rule := "fuzzy_negative_duration", detail := s!"negative incubation duration on well {wid}" }
+        else if tempIv.hi ≥ 800 && !ws.sealed then
+          .error { rule := "fuzzy_high_temp_requires_seal",
+                   detail := s!"incubation temp {tempIv.hi} deci-°C (>= 80.0°C) requires sealed well {wid}" }
+        else
+          let evIv := evapInterval ws.sealed evapRate durIv
+          let newVol := ws.volNl.sub evIv
+          if newVol.lo < ws.deadVolNl then
+            .error { rule := "fuzzy_evaporation_dead_volume_underflow",
+                     detail := s!"well {wid} unsealed evaporation at α={alphaPermille}‰ leaves min {newVol.lo} nL < deadVol {ws.deadVolNl} nL" }
+          else
+            .ok { deck with wells := updateFuzzyWell deck.wells wid { ws with volNl := newVol } }
+
+/-- Roll out an entire `FuzzyRehearsalProg` at confidence level `alphaPermille ∈ [0, 1000]`. -/
+def runFuzzyRehearsalAtAlpha (alphaPermille : Nat) (prog : FuzzyRehearsalProg) :
+    Except RegimeViolation FuzzyDeckRuntime := do
+  if !(0 < prog.pipMinNl && prog.pipMinNl ≤ prog.pipMaxNl) then
+    throw { rule := "fuzzy_invalid_pipette_bounds", detail := "invalid [pipMinNl, pipMaxNl]" }
+  for w in prog.wells do
+    if !(0 ≤ w.initVolNl && w.initVolNl ≤ w.capVolNl && 0 ≤ w.deadVolNl && w.deadVolNl ≤ w.capVolNl) then
+      throw { rule := "fuzzy_invalid_initial_well_bounds",
+              detail := s!"invalid initial bounds on well {w.wellId}" }
+  let initDeck : FuzzyDeckRuntime :=
+    { wells    := prog.wells.map (fun w => (w.wellId, initFuzzyWellRuntime w))
+      tip      := .noTip
+      pipMinNl := prog.pipMinNl
+      pipMaxNl := prog.pipMaxNl }
+  let endDeck ← prog.steps.foldlM (stepFuzzyRehearsalAtAlpha alphaPermille) initDeck
+  match endDeck.tip with
+  | .noTip => pure endDeck
+  | .mountedTip _ _ =>
+    throw { rule := "fuzzy_tip_left_mounted_at_end",
+            detail := "protocol finished without dropping mounted tip" }
+
+/-! ### Auto-Narrowing, Automatic `.sealWell` Insertion & 4-Valued `Π / N` Rehearsal Classifier -/
+
+def narrowFuzzyStepToCore : FuzzyRehearsalStep → FuzzyRehearsalStep
+  | .pickTip => .pickTip
+  | .dropTip => .dropTip
+  | .aspirate s v tol => .aspirate s (clampFuzzyToCore v) tol
+  | .dispense d v tol => .dispense d (clampFuzzyToCore v) tol
+  | .transfer s d v tol lag ml =>
+      .transfer s d (clampFuzzyToCore v) tol (clampFuzzyToCore lag) ml
+  | .mix w v sh st =>
+      .mix w (clampFuzzyToCore v) (clampFuzzyToCore sh) (clampFuzzyToCore st)
+  | .sealWell w => .sealWell w
+  | .thawWell w => .thawWell w
+  | .incubate w t d ev => .incubate w (clampFuzzyToCore t) (clampFuzzyToCore d) ev
+
+def narrowFuzzyRehearsalToCore (prog : FuzzyRehearsalProg) : FuzzyRehearsalProg :=
+  { prog with
+    name  := prog.name ++ " [Core-Narrowed]"
+    steps := prog.steps.map narrowFuzzyStepToCore }
+
+def stepTouchesPipetteWell (wid : Nat) : FuzzyRehearsalStep → Bool
+  | .aspirate s _ _        => s == wid
+  | .dispense d _ _        => d == wid
+  | .transfer s d _ _ _ _  => s == wid || d == wid
+  | .mix w _ _ _           => w == wid
+  | _                      => false
+
+def insertSealsAux (sealableWells : List Nat) (alreadySealed : List Nat) :
+    List FuzzyRehearsalStep → List FuzzyRehearsalStep
+  | [] => []
+  | .sealWell w :: rest =>
+    .sealWell w :: insertSealsAux sealableWells (w :: alreadySealed) rest
+  | .incubate w t d ev :: rest =>
+    let canAutoSeal :=
+      sealableWells.any (· == w) &&
+      !(alreadySealed.any (· == w)) &&
+      !(rest.any (stepTouchesPipetteWell w))
+    if canAutoSeal then
+      .sealWell w :: .incubate w t d ev :: insertSealsAux sealableWells (w :: alreadySealed) rest
+    else
+      .incubate w t d ev :: insertSealsAux sealableWells alreadySealed rest
+  | st :: rest =>
+    st :: insertSealsAux sealableWells alreadySealed rest
+
+/-- Insert `.sealWell wid` immediately prior to unsealed terminal `incubate` steps on sealable wells. -/
+def insertPreIncubateSeals (prog : FuzzyRehearsalProg) : FuzzyRehearsalProg :=
+  let sealable := prog.wells.filter (fun w => w.sealable) |>.map (·.wellId)
+  let initSealed := prog.wells.filter (fun w => w.sealed) |>.map (·.wellId)
+  { prog with
+    name  := prog.name ++ " [Auto-Sealed]"
+    steps := insertSealsAux sealable initSealed prog.steps }
+
+def fuzzyRehearsalSlackS (steps : List FuzzyRehearsalStep) : Int :=
+  steps.foldl (fun acc s =>
+    match s with
+    | .incubate _ _ dur _ =>
+      let sp : Int := dur.suppHi - dur.suppLo
+      if 0 < sp then acc + sp else acc
+    | _ => acc) 0
+
+/-- 4-valued `Π / N` rehearsal verdict distinguishing support-safe, core-narrowable,
+    seal-repairable, and necessarily-unsafe protocols. -/
+inductive FuzzyRehearsalVerdict where
+  | necessarilySafe (preservedSlackS : Int)
+  | coreSafeNeedsNarrowing (tailRule : String) (narrowedProg : FuzzyRehearsalProg)
+  | sealRepairable (hazardRule : String) (sealedProg : FuzzyRehearsalProg)
+  | necessarilyUnsafe (violation : RegimeViolation)
+  deriving DecidableEq, Repr
+
+def rehearseFuzzyProtocol (prog : FuzzyRehearsalProg) : FuzzyRehearsalVerdict :=
+  match runFuzzyRehearsalAtAlpha 0 prog with
+  | .ok _ => .necessarilySafe (fuzzyRehearsalSlackS prog.steps)
+  | .error supportViol =>
+    let narrowed := narrowFuzzyRehearsalToCore prog
+    match runFuzzyRehearsalAtAlpha 0 narrowed with
+    | .ok _ => .coreSafeNeedsNarrowing supportViol.rule narrowed
+    | .error coreViol =>
+      let sealedProg := insertPreIncubateSeals prog
+      match runFuzzyRehearsalAtAlpha 0 sealedProg with
+      | .ok _ => .sealRepairable supportViol.rule sealedProg
+      | .error _ => .necessarilyUnsafe coreViol
+
+/-- Automatic protocol repair pass (`autoSealOrNarrow`):
+    - Returns `some prog` if already `0`-cut `necessarilySafe`;
+    - Prefers `.sealWell` insertion (`insertPreIncubateSeals`) whenever sealing resolves the `0`-cut
+      evaporation/thermal hazard while preserving the full `0`-cut duration scheduling window;
+    - Otherwise falls back to `1`-cut core narrowing (`narrowFuzzyRehearsalToCore`) when certified safe;
+    - Returns `none` when `necessarilyUnsafe`. -/
+def autoSealOrNarrow (prog : FuzzyRehearsalProg) : Option FuzzyRehearsalProg :=
+  match runFuzzyRehearsalAtAlpha 0 prog with
+  | .ok _ => some prog
+  | .error _ =>
+    let sealedProg := insertPreIncubateSeals prog
+    match runFuzzyRehearsalAtAlpha 0 sealedProg with
+    | .ok _ => some sealedProg
+    | .error _ =>
+      let narrowed := narrowFuzzyRehearsalToCore prog
+      match runFuzzyRehearsalAtAlpha 0 narrowed with
+      | .ok _ => some narrowed
+      | .error _ => none
+
+/-! ### Machine-Checked Soundness Meta-Theorems (Kernel-Verified Proofs) -/
+
+theorem rehearse_necessarilySafe_sound (prog : FuzzyRehearsalProg) {slack : Int}
+    (hok : rehearseFuzzyProtocol prog = .necessarilySafe slack) :
+    (∃ stEnd, runFuzzyRehearsalAtAlpha 0 prog = .ok stEnd) ∧
+    slack = fuzzyRehearsalSlackS prog.steps := by
+  unfold rehearseFuzzyProtocol at hok
+  cases h0 : runFuzzyRehearsalAtAlpha 0 prog with
+  | ok stEnd =>
+    rw [h0] at hok
+    injection hok with hsl
+    exact ⟨⟨stEnd, rfl⟩, hsl.symm⟩
+  | error sv =>
+    rw [h0] at hok
+    dsimp only [] at hok
+    cases hnar : runFuzzyRehearsalAtAlpha 0 (narrowFuzzyRehearsalToCore prog) with
+    | ok _ => rw [hnar] at hok; contradiction
+    | error _ =>
+      rw [hnar] at hok
+      dsimp only [] at hok
+      cases hseal : runFuzzyRehearsalAtAlpha 0 (insertPreIncubateSeals prog) <;>
+        (rw [hseal] at hok; contradiction)
+
+theorem rehearse_coreSafeNarrowing_sound (prog : FuzzyRehearsalProg)
+    {rule : String} {narrowed : FuzzyRehearsalProg}
+    (hok : rehearseFuzzyProtocol prog = .coreSafeNeedsNarrowing rule narrowed) :
+    narrowed = narrowFuzzyRehearsalToCore prog ∧
+    (∃ stEnd, runFuzzyRehearsalAtAlpha 0 narrowed = .ok stEnd) := by
+  unfold rehearseFuzzyProtocol at hok
+  cases h0 : runFuzzyRehearsalAtAlpha 0 prog with
+  | ok _ => rw [h0] at hok; contradiction
+  | error sv =>
+    rw [h0] at hok
+    dsimp only [] at hok
+    cases hnar : runFuzzyRehearsalAtAlpha 0 (narrowFuzzyRehearsalToCore prog) with
+    | ok stNar =>
+      rw [hnar] at hok
+      injection hok with _ hprog
+      subst hprog
+      exact ⟨rfl, ⟨stNar, hnar⟩⟩
+    | error _ =>
+      rw [hnar] at hok
+      dsimp only [] at hok
+      cases hseal : runFuzzyRehearsalAtAlpha 0 (insertPreIncubateSeals prog) <;>
+        (rw [hseal] at hok; contradiction)
+
+theorem rehearse_sealRepairable_sound (prog : FuzzyRehearsalProg)
+    {rule : String} {sealedProg : FuzzyRehearsalProg}
+    (hok : rehearseFuzzyProtocol prog = .sealRepairable rule sealedProg) :
+    sealedProg = insertPreIncubateSeals prog ∧
+    (∃ stEnd, runFuzzyRehearsalAtAlpha 0 sealedProg = .ok stEnd) := by
+  unfold rehearseFuzzyProtocol at hok
+  cases h0 : runFuzzyRehearsalAtAlpha 0 prog with
+  | ok _ => rw [h0] at hok; contradiction
+  | error sv =>
+    rw [h0] at hok
+    dsimp only [] at hok
+    cases hnar : runFuzzyRehearsalAtAlpha 0 (narrowFuzzyRehearsalToCore prog) with
+    | ok _ => rw [hnar] at hok; contradiction
+    | error cv =>
+      rw [hnar] at hok
+      dsimp only [] at hok
+      cases hseal : runFuzzyRehearsalAtAlpha 0 (insertPreIncubateSeals prog) with
+      | ok stSeal =>
+        rw [hseal] at hok
+        injection hok with _ hprog
+        subst hprog
+        exact ⟨rfl, ⟨stSeal, hseal⟩⟩
+      | error _ =>
+        rw [hseal] at hok
+        contradiction
+
+/-- Certified Repair Soundness: EVERY program synthesized by `autoSealOrNarrow` is guaranteed
+    to pass full `0`-cut support verification (`N(Safe) = 1`)! -/
+theorem autoSealOrNarrow_certified_safe (prog repaired : FuzzyRehearsalProg)
+    (hrep : autoSealOrNarrow prog = some repaired) :
+    ∃ stEnd, runFuzzyRehearsalAtAlpha 0 repaired = .ok stEnd := by
+  unfold autoSealOrNarrow at hrep
+  cases h0 : runFuzzyRehearsalAtAlpha 0 prog with
+  | ok st0 =>
+    rw [h0] at hrep
+    injection hrep with heq
+    subst heq
+    exact ⟨st0, h0⟩
+  | error _ =>
+    rw [h0] at hrep
+    dsimp only [] at hrep
+    cases hseal : runFuzzyRehearsalAtAlpha 0 (insertPreIncubateSeals prog) with
+    | ok stSeal =>
+      rw [hseal] at hrep
+      injection hrep with heq
+      subst heq
+      exact ⟨stSeal, hseal⟩
+    | error _ =>
+      rw [hseal] at hrep
+      dsimp only [] at hrep
+      cases hnar : runFuzzyRehearsalAtAlpha 0 (narrowFuzzyRehearsalToCore prog) with
+      | ok stNar =>
+        rw [hnar] at hrep
+        injection hrep with heq
+        subst heq
+        exact ⟨stNar, hnar⟩
+      | error _ =>
+        rw [hnar] at hrep
+        contradiction
+
+/-! ### Native Lean 4 Embedded `rehearsal_protocol` Syntax & Hygienic Macros -/
+
+section FuzzyRehearsalDSL
+
+declare_syntax_cat rehearsal_qty
+syntax "crisp(" term ")"                                   : rehearsal_qty
+syntax "tol(" term:max "+-" term:max ")"                   : rehearsal_qty
+syntax "trap(" term "," term "," term "," term ";" str ")" : rehearsal_qty
+syntax "~" ident                                           : rehearsal_qty
+
+syntax "rqty%" rehearsal_qty : term
+
+macro_rules
+  | `(rqty% crisp($e))      => `(FuzzyVal.crisp $e)
+  | `(rqty% tol($v +- $t))  => `(FuzzyVal.withTol $v $t)
+  | `(rqty% trap($a, $b, $c, $d; $lbl)) =>
+      `({ suppLo := $a, coreLo := $b, coreHi := $c, suppHi := $d, label := $lbl : FuzzyVal })
+  | `(rqty% ~roomTemp)      => `(fuzzyRoomTemp)
+  | `(rqty% ~coldRoom)      => `(fuzzyColdRoom)
+  | `(rqty% ~onIce)         => `(fuzzyOnIce)
+  | `(rqty% ~body37C)       => `(fuzzyBody37C)
+  | `(rqty% ~overnight)     => `(fuzzyOvernight)
+  | `(rqty% ~brieflyWash)   => `(fuzzyBrieflyWash)
+  | `(rqty% ~brieflyDry)    => `(fuzzyBrieflyDry)
+  | `(rqty% ~immediately)   => `(fuzzyImmediatelyLag)
+  | `(rqty% ~gently)        => `(fuzzyGentlyMix)
+  | `(rqty% ~mixWell)       => `(fuzzyWellMix)
+  | `(rqty% ~vigorously)    => `(fuzzyVigorouslyVortex)
+
+declare_syntax_cat rehearsal_step
+syntax "pick_tip" : rehearsal_step
+syntax "drop_tip" : rehearsal_step
+syntax "aspirate_well" term:max "with_vol" rehearsal_qty "pip_tol" term:max : rehearsal_step
+syntax "dispense_well" term:max "with_vol" rehearsal_qty "pip_tol" term:max : rehearsal_step
+syntax "xfer_well" term:max "->" term:max "with_vol" rehearsal_qty "pip_tol" term:max : rehearsal_step
+syntax "xfer_quench_well" term:max "->" term:max "with_vol" rehearsal_qty "pip_tol" term:max "with_lag" rehearsal_qty "quench_deadline" term:max : rehearsal_step
+syntax "mix_in_well" term:max "with_vol" rehearsal_qty "with_shear" rehearsal_qty "with_strokes" rehearsal_qty : rehearsal_step
+syntax "seal_plate_well" term:max : rehearsal_step
+syntax "thaw_plate_well" term:max : rehearsal_step
+syntax "incubate_plate_well" term:max "at_temp" rehearsal_qty "for_dur" rehearsal_qty "evap_rate" term:max : rehearsal_step
+
+syntax "rstep%" rehearsal_step : term
+
+macro_rules
+  | `(rstep% pick_tip) => `(FuzzyRehearsalStep.pickTip)
+  | `(rstep% drop_tip) => `(FuzzyRehearsalStep.dropTip)
+  | `(rstep% aspirate_well $s with_vol $v:rehearsal_qty pip_tol $tol) =>
+      `(FuzzyRehearsalStep.aspirate $s (rqty% $v) $tol)
+  | `(rstep% dispense_well $d with_vol $v:rehearsal_qty pip_tol $tol) =>
+      `(FuzzyRehearsalStep.dispense $d (rqty% $v) $tol)
+  | `(rstep% xfer_well $s -> $d with_vol $v:rehearsal_qty pip_tol $tol) =>
+      `(FuzzyRehearsalStep.transfer $s $d (rqty% $v) $tol)
+  | `(rstep% xfer_quench_well $s -> $d with_vol $v:rehearsal_qty pip_tol $tol with_lag $l:rehearsal_qty quench_deadline $dl) =>
+      `(FuzzyRehearsalStep.transfer $s $d (rqty% $v) $tol (rqty% $l) (some $dl))
+  | `(rstep% mix_in_well $w with_vol $v:rehearsal_qty with_shear $sh:rehearsal_qty with_strokes $st:rehearsal_qty) =>
+      `(FuzzyRehearsalStep.mix $w (rqty% $v) (rqty% $sh) (rqty% $st))
+  | `(rstep% seal_plate_well $w) =>
+      `(FuzzyRehearsalStep.sealWell $w)
+  | `(rstep% thaw_plate_well $w) =>
+      `(FuzzyRehearsalStep.thawWell $w)
+  | `(rstep% incubate_plate_well $w at_temp $t:rehearsal_qty for_dur $d:rehearsal_qty evap_rate $ev) =>
+      `(FuzzyRehearsalStep.incubate $w (rqty% $t) (rqty% $d) $ev)
+
+macro "rehearsal_protocol " nm:str
+    " pip_bounds " "(" pmin:term "," pmax:term ")"
+    " with_wells " "[" ws:term,* "]"
+    " do_steps " "[" ss:rehearsal_step,* "]" : term =>
+  `({ name     := $nm
+      wells    := [ $[$ws],* ]
+      steps    := [ $[rstep% $ss],* ]
+      pipMinNl := $pmin
+      pipMaxNl := $pmax : FuzzyRehearsalProg })
+
+end FuzzyRehearsalDSL
+
+/-! ### Compile-Time `#guard` Witnesses for All 4 `FuzzyRehearsalIR` Regimes -/
+
+/-- Witness 1 (`coreSafeNeedsNarrowing` + `autoSealOrNarrow`):
+    Unsealed `~37°C` `~overnight` (`8..18h`, core `12..14h`) 96-well enzyme assay:
+    - Initial volume `45,000 nL` (`45.0 µL`), `deadVolNl = 20,000 nL` (`20.0 µL`), `evapRate = 1,500 nL/h`.
+    - At `1`-cut Core (`12..14h`), evaporation is `18,000..21,000 nL`, remaining `≥ 24,000 nL ≥ 20,000 nL` (`Π = 1`).
+    - At `0`-cut Support (`18h`), evaporation is `27,000 nL`, remaining `18,000 nL < 20,000 nL` (`N < 1`). -/
+private def unsealedOvernight96WellAssay : FuzzyRehearsalProg :=
+  rehearsal_protocol "Unsealed_37C_Overnight_96Well_Enzyme_Assay"
+    pip_bounds (1000, 300000)
+    with_wells [
+      { wellId := 0, name := "plate:A1", initVolNl := 45000, deadVolNl := 20000, capVolNl := 300000,
+        sealed := false, sealable := true, fragility := .proteinComplex }
+    ]
+    do_steps [
+      pick_tip,
+      mix_in_well 0 with_vol crisp(20000) with_shear ~gently with_strokes trap(3, 4, 5, 6; "3-5_strokes"),
+      drop_tip,
+      incubate_plate_well 0 at_temp ~body37C for_dur ~overnight evap_rate 1500
+    ]
+
+-- Confirm 1-cut Core (`α = 1000‰`) passes while 0-cut Support (`α = 0‰`) evaporates below deadVol!
+#guard (runFuzzyRehearsalAtAlpha 1000 unsealedOvernight96WellAssay).isOk == true
+#guard (runFuzzyRehearsalAtAlpha 0 unsealedOvernight96WellAssay).isOk == false
+#guard (match rehearseFuzzyProtocol unsealedOvernight96WellAssay with
+        | .coreSafeNeedsNarrowing rule narrowed =>
+            rule == "fuzzy_evaporation_dead_volume_underflow" &&
+            (runFuzzyRehearsalAtAlpha 0 narrowed).isOk
+        | _ => false) == true
+-- `autoSealOrNarrow` inserts `.sealWell 0` on sealable 96-well plate, preserving full 36,000s (10h) overnight slack!
+#guard (match autoSealOrNarrow unsealedOvernight96WellAssay with
+        | some repaired =>
+            (runFuzzyRehearsalAtAlpha 0 repaired).isOk &&
+            fuzzyRehearsalSlackS repaired.steps == 36000
+        | none => false) == true
+
+/-- Witness 2 (`sealRepairable`):
+    Unsealed `90.0°C` (`900 deci-°C`) thermal denaturation fails BOTH `0`-cut and `1`-cut core unsealed,
+    and is automatically rescued via `.sealWell` insertion! -/
+private def unsealedHighTempDenaturation : FuzzyRehearsalProg :=
+  rehearsal_protocol "Unsealed_90C_Denaturation"
+    pip_bounds (1000, 300000)
+    with_wells [
+      { wellId := 0, name := "plate:B1", initVolNl := 50000, deadVolNl := 10000, capVolNl := 300000,
+        sealed := false, sealable := true }
+    ]
+    do_steps [
+      incubate_plate_well 0 at_temp crisp(900) for_dur crisp(600) evap_rate 3000
+    ]
+
+#guard (match rehearseFuzzyProtocol unsealedHighTempDenaturation with
+        | .sealRepairable rule sealedProg =>
+            rule == "fuzzy_high_temp_requires_seal" &&
+            (runFuzzyRehearsalAtAlpha 0 sealedProg).isOk
+        | _ => false) == true
+
+/-- Witness 3 (`coreSafeNeedsNarrowing` on Exothermic Quench Tail):
+    `~immediately` has `1`-cut core `[0, 5] s` and `0`-cut support `[0, 15] s`; against a `10 s` exothermic
+    quench deadline, `1`-cut passes (`5 ≤ 10`) while `0`-cut tail fails (`15 > 10`)! -/
+private def exothermicQuenchTailAssay : FuzzyRehearsalProg :=
+  rehearsal_protocol "Exothermic_Quench_Tail_Assay"
+    pip_bounds (1000, 300000)
+    with_wells [
+      { wellId := 0, name := "res:quench", initVolNl := 500000, deadVolNl := 50000, capVolNl := 15000000 },
+      { wellId := 1, name := "plate:C1",   initVolNl := 100000, deadVolNl := 10000, capVolNl := 300000 }
+    ]
+    do_steps [
+      pick_tip,
+      xfer_quench_well 0 -> 1 with_vol crisp(50000) pip_tol 1000 with_lag ~immediately quench_deadline 10,
+      drop_tip
+    ]
+
+#guard (match rehearseFuzzyProtocol exothermicQuenchTailAssay with
+        | .coreSafeNeedsNarrowing rule narrowed =>
+            rule == "fuzzy_quench_lag_exceeded" &&
+            (runFuzzyRehearsalAtAlpha 0 narrowed).isOk
+        | _ => false) == true
+#guard (match autoSealOrNarrow exothermicQuenchTailAssay with
+        | some repaired => (runFuzzyRehearsalAtAlpha 0 repaired).isOk
+        | none => false) == true
+
+/-- Witness 4 (`necessarilyUnsafe`):
+    Vigorous vortexing (`~vigorously` `[800..2500] s⁻¹`) of fragile genomic DNA (`maxShear = 350 s⁻¹`)
+    fails even at the `1`-cut core and cannot be repaired (`autoSealOrNarrow = none`). -/
+private def shearedGenomicDnaRehearsal : FuzzyRehearsalProg :=
+  rehearsal_protocol "Sheared_Genomic_DNA_Assay"
+    pip_bounds (1000, 300000)
+    with_wells [
+      { wellId := 0, name := "tube:gDNA", initVolNl := 150000, deadVolNl := 10000, capVolNl := 1500000,
+        fragility := .fragileGenomicOrCell }
+    ]
+    do_steps [
+      pick_tip,
+      mix_in_well 0 with_vol crisp(50000) with_shear ~vigorously with_strokes crisp(5),
+      drop_tip
+    ]
+
+#guard (match rehearseFuzzyProtocol shearedGenomicDnaRehearsal with
+        | .necessarilyUnsafe v => v.rule == "fuzzy_cargo_shear_exceeded"
+        | _ => false) == true
+#guard (autoSealOrNarrow shearedGenomicDnaRehearsal).isNone == true
+
+/-- Witness 5 (`necessarilySafe`):
+    Serial dilution with `±1,500 nL` (`1.5%`) hardware pipette tolerances passes `0`-cut rehearsal! -/
+private def fuzzySerialDilutionWitness : FuzzyRehearsalProg :=
+  rehearsal_protocol "Fuzzy_Serial_Dilution_Witness"
+    pip_bounds (1000, 300000)
+    with_wells [
+      { wellId := 0, name := "res:buffer", initVolNl := 5000000, deadVolNl := 200000, capVolNl := 15000000 },
+      { wellId := 1, name := "res:sample", initVolNl := 2000000, deadVolNl := 200000, capVolNl := 15000000 },
+      { wellId := 2, name := "plate:A1",   initVolNl := 0,       deadVolNl := 0,      capVolNl := 300000 },
+      { wellId := 3, name := "plate:B1",   initVolNl := 0,       deadVolNl := 0,      capVolNl := 300000 }
+    ]
+    do_steps [
+      pick_tip,
+      aspirate_well 0 with_vol crisp(100000) pip_tol 1500,
+      dispense_well 3 with_vol crisp(100000) pip_tol 1500,
+      drop_tip,
+      pick_tip,
+      aspirate_well 1 with_vol crisp(200000) pip_tol 1500,
+      dispense_well 2 with_vol crisp(200000) pip_tol 1500,
+      aspirate_well 2 with_vol crisp(100000) pip_tol 1500,
+      dispense_well 3 with_vol crisp(100000) pip_tol 1500,
+      mix_in_well 3 with_vol crisp(80000) with_shear ~gently with_strokes crisp(3),
+      drop_tip
+    ]
+
+#guard (match rehearseFuzzyProtocol fuzzySerialDilutionWitness with
+        | .necessarilySafe slack => slack == 0
+        | _ => false) == true
+
 end LabRehearsalLean

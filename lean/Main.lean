@@ -116,8 +116,176 @@ private def evalCase (j : Json) : Except String Json := do
       ("detail", Json.str v.detail)
     ])
 
+private def getIntOr (j : Json) (field : String) (defaultVal : Int) : Except String Int := do
+  match j.getObjVal? field with
+  | .ok v => fromJson? v
+  | .error _ => pure defaultVal
+
+private def getStrOr (j : Json) (field : String) (defaultVal : String) : Except String String := do
+  match j.getObjVal? field with
+  | .ok v => fromJson? v
+  | .error _ => pure defaultVal
+
+private def parseFuzzyValJson (j : Json) : Except String FuzzyVal := do
+  let suppLo ← j.getObjValAs? Int "suppLo"
+  let coreLo ← j.getObjValAs? Int "coreLo"
+  let coreHi ← j.getObjValAs? Int "coreHi"
+  let suppHi ← j.getObjValAs? Int "suppHi"
+  let lbl ← getStrOr j "label" "json"
+  pure { suppLo := suppLo, coreLo := coreLo, coreHi := coreHi, suppHi := suppHi, label := lbl }
+
+private def parseFragility (s : String) : Except String CargoFragility :=
+  match s with
+  | "robustBuffer" => pure .robustBuffer
+  | "proteinComplex" => pure .proteinComplex
+  | "fragileGenomicOrCell" => pure .fragileGenomicOrCell
+  | other => .error s!"unknown CargoFragility: {other}"
+
+private def parseFuzzyWell (j : Json) : Except String FuzzyWellSpec := do
+  let wellId ← j.getObjValAs? Nat "wellId"
+  let name ← getStrOr j "name" ""
+  let initVolNl ← j.getObjValAs? Int "initVolNl"
+  let deadVolNl ← j.getObjValAs? Int "deadVolNl"
+  let capVolNl ← j.getObjValAs? Int "capVolNl"
+  let sealed ← getBoolOr j "sealed" false
+  let frozen ← getBoolOr j "frozen" false
+  let sealable ← getBoolOr j "sealable" true
+  let isWaste ← getBoolOr j "isWaste" false
+  let fragStr ← getStrOr j "fragility" "robustBuffer"
+  let frag ← parseFragility fragStr
+  pure {
+    wellId := wellId
+    name := name
+    initVolNl := initVolNl
+    deadVolNl := deadVolNl
+    capVolNl := capVolNl
+    sealed := sealed
+    frozen := frozen
+    sealable := sealable
+    isWaste := isWaste
+    fragility := frag
+  }
+
+private def parseFuzzyStep (j : Json) : Except String FuzzyRehearsalStep := do
+  let kind ← j.getObjValAs? String "kind"
+  match kind with
+  | "pickTip" => pure .pickTip
+  | "dropTip" => pure .dropTip
+  | "aspirate" =>
+    let srcId ← j.getObjValAs? Nat "srcId"
+    let vol ← (j.getObjVal? "volNl") >>= parseFuzzyValJson
+    let tol ← getIntOr j "pipTolNl" 0
+    pure (.aspirate srcId vol tol)
+  | "dispense" =>
+    let dstId ← j.getObjValAs? Nat "dstId"
+    let vol ← (j.getObjVal? "volNl") >>= parseFuzzyValJson
+    let tol ← getIntOr j "pipTolNl" 0
+    pure (.dispense dstId vol tol)
+  | "transfer" =>
+    let srcId ← j.getObjValAs? Nat "srcId"
+    let dstId ← j.getObjValAs? Nat "dstId"
+    let vol ← (j.getObjVal? "volNl") >>= parseFuzzyValJson
+    let tol ← getIntOr j "pipTolNl" 0
+    let lag ← match j.getObjVal? "lagS" with
+      | .ok lj => parseFuzzyValJson lj
+      | .error _ => pure (FuzzyVal.crisp 0)
+    let maxLagOpt ← match j.getObjVal? "maxQuenchLagS" with
+      | .ok Json.null => pure none
+      | .ok mj => (fromJson? mj : Except String Int).map some
+      | .error _ => pure none
+    pure (.transfer srcId dstId vol tol lag maxLagOpt)
+  | "mix" =>
+    let wid ← j.getObjValAs? Nat "wellId"
+    let vol ← (j.getObjVal? "volNl") >>= parseFuzzyValJson
+    let shear ← (j.getObjVal? "shearRate") >>= parseFuzzyValJson
+    let strokes ← (j.getObjVal? "strokes") >>= parseFuzzyValJson
+    pure (.mix wid vol shear strokes)
+  | "sealWell" =>
+    let wid ← j.getObjValAs? Nat "wellId"
+    pure (.sealWell wid)
+  | "thawWell" =>
+    let wid ← j.getObjValAs? Nat "wellId"
+    pure (.thawWell wid)
+  | "incubate" =>
+    let wid ← j.getObjValAs? Nat "wellId"
+    let temp ← (j.getObjVal? "tempDeciC") >>= parseFuzzyValJson
+    let dur ← (j.getObjVal? "durS") >>= parseFuzzyValJson
+    let evap ← getIntOr j "evapNlPerHour" 1500
+    pure (.incubate wid temp dur evap)
+  | other => .error s!"unknown FuzzyRehearsalStep kind: {other}"
+
+private def evalFuzzyCase (j : Json) : Except String Json := do
+  let caseId ← j.getObjValAs? String "id"
+  let pipMinNl ← getIntOr j "pipMinNl" 1000
+  let pipMaxNl ← getIntOr j "pipMaxNl" 300000
+  let wellsJson ← (j.getObjVal? "wells") >>= Json.getArr?
+  let stepsJson ← (j.getObjVal? "steps") >>= Json.getArr?
+  let wells ← (wellsJson.mapM parseFuzzyWell).map Array.toList
+  let steps ← (stepsJson.mapM parseFuzzyStep).map Array.toList
+  let prog : FuzzyRehearsalProg := {
+    name := caseId
+    wells := wells
+    steps := steps
+    pipMinNl := pipMinNl
+    pipMaxNl := pipMaxNl
+  }
+  let repairedOk := (autoSealOrNarrow prog).isSome
+  match rehearseFuzzyProtocol prog with
+  | .necessarilySafe slack =>
+    pure (Json.mkObj [
+      ("id", Json.str caseId),
+      ("status", Json.str "NECESSARILY_SAFE"),
+      ("slackS", toJson slack),
+      ("rule", Json.null),
+      ("autoRepaired", Json.bool repairedOk)
+    ])
+  | .coreSafeNeedsNarrowing rule _ =>
+    pure (Json.mkObj [
+      ("id", Json.str caseId),
+      ("status", Json.str "CORE_SAFE_NEEDS_NARROWING"),
+      ("slackS", toJson (0 : Int)),
+      ("rule", Json.str rule),
+      ("autoRepaired", Json.bool repairedOk)
+    ])
+  | .sealRepairable rule _ =>
+    pure (Json.mkObj [
+      ("id", Json.str caseId),
+      ("status", Json.str "SEAL_REPAIRABLE"),
+      ("slackS", toJson (0 : Int)),
+      ("rule", Json.str rule),
+      ("autoRepaired", Json.bool repairedOk)
+    ])
+  | .necessarilyUnsafe v =>
+    pure (Json.mkObj [
+      ("id", Json.str caseId),
+      ("status", Json.str "NECESSARILY_UNSAFE"),
+      ("slackS", toJson (0 : Int)),
+      ("rule", Json.str v.rule),
+      ("autoRepaired", Json.bool repairedOk)
+    ])
+
 def main (args : List String) : IO UInt32 := do
   match args with
+  | ["--fuzzy", inputPath] =>
+    let raw ← IO.FS.readFile inputPath
+    let doc ← match Json.parse raw with
+      | .ok d => pure d
+      | .error err =>
+        IO.eprintln s!"JSON parse error: {err}"
+        return 2
+    let casesArr ← match (doc.getObjVal? "cases") >>= Json.getArr? with
+      | .ok arr => pure arr
+      | .error err =>
+        IO.eprintln s!"Missing cases array: {err}"
+        return 2
+    match casesArr.mapM evalFuzzyCase with
+    | .ok results =>
+      let outJson := Json.mkObj [("results", Json.arr results)]
+      IO.println outJson.compress
+      return 0
+    | .error err =>
+      IO.eprintln s!"Fuzzy case evaluation error: {err}"
+      return 2
   | [inputPath] =>
     let raw ← IO.FS.readFile inputPath
     let doc ← match Json.parse raw with
