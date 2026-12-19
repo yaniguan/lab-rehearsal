@@ -358,10 +358,11 @@ class StoichiometricHodgeProjector:
             src, weights=dg, minlength=n_species
         )
 
-        # Single-pass connected components & fundamental cycle audit
-        raw_max_curl, comp_members = _build_components_and_raw_curl(
-            n_species, src, dst, dg, max_cycles=64
+        # Single-pass connected components & spanning forest (reused for raw & exact cycle audits)
+        comp_members, forest = _build_spanning_forest_and_components(
+            n_species, src, dst, max_cycles=64
         )
+        raw_max_curl = _max_fundamental_cycle_curl(src, dst, dg, forest)
         n_components = len(comp_members)
         rank = n_species - n_components
         reg_lap = lap.copy()
@@ -381,9 +382,7 @@ class StoichiometricHodgeProjector:
         dg_exact = mu[dst] - mu[src]
         curl_res = dg - dg_exact
         # Audit exact cycle curl on the same fundamental cycles (guaranteed ~1e-11 machine precision)
-        exact_max_curl, _ = _build_components_and_raw_curl(
-            n_species, src, dst, dg_exact, max_cycles=64
-        )
+        exact_max_curl = _max_fundamental_cycle_curl(src, dst, dg_exact, forest)
 
         rep_fwd: np.ndarray | None = None
         rep_rev: np.ndarray | None = None
@@ -450,15 +449,17 @@ def _pcg_spd_solve(
     return np.linalg.solve(spd_mat, rhs)
 
 
-def _build_components_and_raw_curl(
+def _build_spanning_forest_and_components(
     n_species: int,
     src: np.ndarray,
     dst: np.ndarray,
-    dg_vec: np.ndarray,
     *,
     max_cycles: int = 64,
-) -> tuple[float, dict[int, list[int]]]:
-    """Compute connected components and max ``|oint dG|`` across fundamental cycles in ``< 2 ms``."""
+) -> tuple[
+    dict[int, list[int]],
+    tuple[list[int], list[int], list[int], list[int], list[int]],
+]:
+    """Build spanning forest and connected components with early exit once connected."""
     dsu_p = list(range(n_species))
 
     def _find(x: int) -> int:
@@ -469,6 +470,8 @@ def _build_components_and_raw_curl(
 
     tree_adj: list[list[tuple[int, int, int]]] = [[] for _ in range(n_species)]
     non_tree_edges: list[int] = []
+    tree_edges_added = 0
+    max_tree_edges = max(0, n_species - 1)
 
     for e_idx, (u_i, v_i) in enumerate(zip(src.tolist(), dst.tolist())):
         if u_i == v_i:
@@ -480,12 +483,18 @@ def _build_components_and_raw_curl(
             dsu_p[ru] = rv
             tree_adj[u_i].append((v_i, e_idx, 1))
             tree_adj[v_i].append((u_i, e_idx, -1))
+            tree_edges_added += 1
         elif len(non_tree_edges) < max_cycles:
             non_tree_edges.append(e_idx)
+        if tree_edges_added == max_tree_edges and len(non_tree_edges) >= max_cycles:
+            break
 
     comp_members: dict[int, list[int]] = {}
-    for node in range(n_species):
-        comp_members.setdefault(_find(node), []).append(node)
+    if tree_edges_added == max_tree_edges and n_species > 0:
+        comp_members[0] = list(range(n_species))
+    else:
+        for node in range(n_species):
+            comp_members.setdefault(_find(node), []).append(node)
 
     parent = [-1] * n_species
     parent_edge = [-1] * n_species
@@ -509,6 +518,17 @@ def _build_components_and_raw_curl(
                     depth[v] = depth[u] + 1
                     stack.append(v)
 
+    return comp_members, (non_tree_edges, parent, parent_edge, parent_sign, depth)
+
+
+def _max_fundamental_cycle_curl(
+    src: np.ndarray,
+    dst: np.ndarray,
+    dg_vec: np.ndarray,
+    forest: tuple[list[int], list[int], list[int], list[int], list[int]],
+) -> float:
+    """Evaluate max |oint dG| over the fundamental cycles of a prebuilt spanning forest."""
+    non_tree_edges, parent, parent_edge, parent_sign, depth = forest
     max_curl = 0.0
     dg_list = dg_vec.tolist()
     for e_idx in non_tree_edges:
@@ -535,8 +555,22 @@ def _build_components_and_raw_curl(
             c_sum += (-parent_sign[cv]) * dg_list[pe_v]
             cv = parent[cv]
         max_curl = max(max_curl, abs(c_sum))
-    return max_curl, comp_members
+    return max_curl
 
+
+def _build_components_and_raw_curl(
+    n_species: int,
+    src: np.ndarray,
+    dst: np.ndarray,
+    dg_vec: np.ndarray,
+    *,
+    max_cycles: int = 64,
+) -> tuple[float, dict[int, list[int]]]:
+    """Compute connected components and max |oint dG| across fundamental cycles."""
+    comp_members, forest = _build_spanning_forest_and_components(
+        n_species, src, dst, max_cycles=max_cycles
+    )
+    return _max_fundamental_cycle_curl(src, dst, dg_vec, forest), comp_members
 
 # ==============================================================================
 # 3. Stiff Reversible Microkinetic ODE Integrator (L-Stable BDF-2 / Implicit Trap)
