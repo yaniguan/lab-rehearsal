@@ -294,9 +294,13 @@ def parse_chem_temperature_c(raw: Any, *, default_c: float | None = None) -> flo
     if not text:
         return default_c
     low = text.lower()
-    if any(k in low for k in ("dry ice/acetone", "dry-ice/acetone", "-78")):
+    if any(k in low for k in ("dry ice/acetone", "dry-ice/acetone")) or re.search(r"(?<![\d.])-78(?![\d.])", low):
         return -78.0
-    if any(k in low for k in ("ice-cooled", "ice cooled", "ice-bath", "ice bath", "ice-cold", "on ice", "0 c", "0 °c")):
+    # Match a bare 0 C only as a whole number: a substring test for "0 c"
+    # used to turn "100 C" or "10 C" into 0 C.
+    if any(k in low for k in ("ice-cooled", "ice cooled", "ice-bath", "ice bath", "ice-cold", "on ice")) or re.search(
+        r"(?<![\d.])0\s*°?\s*c\b", low
+    ):
         return 0.0
     if re.search(r"\b(?:rt|r\.t\.|room\s+temperature|room\s+temp|ambient)\b", low):
         return 25.0
