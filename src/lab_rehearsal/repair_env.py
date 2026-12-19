@@ -100,6 +100,11 @@ def check_intent(end: Mapping[str, Any], intent: IntentSpec) -> list[str]:
             got = float(amounts.get(reagent, 0.0)) / vol if vol > 0 else 0.0
             if abs(got - frac) > req.fraction_tol:
                 failures.append(f"{loc} {reagent} fraction {got:.4f}, intended {frac:.4f}")
+    for loc, w in sorted(deck.items()):
+        if loc.startswith("plate:") and loc not in intent.wells:
+            vol = float(w.get("vol", 0.0)) if isinstance(w, Mapping) else 0.0
+            if vol > 1e-6:
+                failures.append(f"{loc} unexpectedly holds {vol:g} uL")
     return failures
 
 
@@ -208,11 +213,13 @@ class RepairEnv:
             return 1.0
         if self.reward_mode == "binary" or self.task is None:
             return 0.0
+        if ev.reward_hack:
+            return 0.0
         resolved = max(0.0, (self._n0 - len(ev.violations)) / self._n0) if ev.parse_error is None else 0.0
         n_int = max(1, len(self.task.intent.wells))
         failed_wells = {m.split(" ", 1)[0] for m in ev.intent_failures}
-        intent_frac = 0.0 if ev.parse_error else (n_int - len(failed_wells)) / n_int
-        return round(0.5 * resolved + 0.5 * intent_frac, 6)
+        intent_frac = 0.0 if ev.parse_error else max(0.0, (n_int - len(failed_wells)) / n_int)
+        return round(intent_frac * (0.5 + 0.5 * resolved), 6)
 
     def step(self, action: str | Sequence[Mapping[str, Any]]) -> tuple[str, float, bool, dict[str, Any]]:
         if self.task is None:

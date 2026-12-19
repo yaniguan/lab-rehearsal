@@ -95,7 +95,7 @@ def test_partial_reward_counts_resolved_violations_and_intent() -> None:
     _, r_same, _, _ = env.step(task.broken_steps)
     _, r_empty, _, _ = env.step([{"op": "pick_up_tip"}, {"op": "drop_tip"}])
     assert 0.0 <= r_same < 1.0
-    assert r_empty == 0.5  # all violations resolved, no intent check met
+    assert r_empty == 0.0  # deleting transfers is a reward hack and must score 0
 
 
 def test_structured_feedback_beats_stripped_feedback_for_reference_repairer() -> None:
@@ -114,3 +114,24 @@ def test_text_policy_parsing_and_parse_errors() -> None:
     task = seeded_demo_tasks()[0]
     res = run_repair_episode(task, CallablePolicy(lambda prompt: "I cannot help"), max_rounds=2)
     assert res.success is False and res.rounds_used == 2 and res.rewards == [0.0, 0.0]
+
+
+def test_partial_reward_delete_below_echo_and_unintended_writes_fail() -> None:
+    """Issue #47: DeleteTransfersPolicy must score below EchoPolicy under partial reward, and extra plate writes fail intent."""
+    tasks = build_repair_benchmark()
+    del_rewards = [run_repair_episode(t, DeleteTransfersPolicy(), reward="partial", max_rounds=1).final_reward for t in tasks]
+    echo_rewards = [run_repair_episode(t, EchoPolicy(), reward="partial", max_rounds=1).final_reward for t in tasks]
+    assert sum(del_rewards) / len(del_rewards) < sum(echo_rewards) / len(echo_rewards)
+    assert all(r == 0.0 for r in del_rewards)
+
+    base = load_demo_protocol("good_serial_dilution.json")
+    intent = IntentSpec.from_reference(base)
+    sprayed = list(base) + [
+        {"op": "pick_up_tip"},
+        {"op": "aspirate", "loc": "res:2", "vol": 200},
+        {"op": "dispense", "loc": "plate:H12", "vol": 200},
+        {"op": "drop_tip"},
+    ]
+    _, end = rehearse(sprayed)
+    failures = check_intent(end, intent)
+    assert any("plate:H12 unexpectedly holds" in f for f in failures)
