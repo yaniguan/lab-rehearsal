@@ -203,6 +203,16 @@ FUZZY_IMMEDIATELY_LAG = FuzzyVal(0, 0, 5, 15, label="~immediately")
 FUZZY_GENTLY_MIX = FuzzyVal(40, 80, 160, 240, label="~gently")
 FUZZY_WELL_MIX = FuzzyVal(180, 300, 500, 750, label="~mix_well")
 FUZZY_VIGOROUSLY_VORTEX = FuzzyVal(800, 1200, 1800, 2500, label="~vigorously")
+# Extended entries aligned with auto-lab catalog/fuzzy_lexicon_v1.json
+FUZZY_QUICKLY_LAG = FuzzyVal(0, 5, 15, 30, label="~quickly")
+FUZZY_BRIEFLY_SPIN = FuzzyVal(2, 5, 10, 15, label="~brieflySpin")
+FUZZY_BRIEFLY_VORTEX = FuzzyVal(2, 5, 10, 20, label="~brieflyVortex")
+FUZZY_DRY_ICE = FuzzyVal(-800, -790, -780, -760, label="~dryIce")
+FUZZY_FREEZER_20 = FuzzyVal(-250, -220, -180, -150, label="~freezer20")
+FUZZY_ULTRA_LOW_80 = FuzzyVal(-860, -820, -780, -700, label="~ultraLow80")
+FUZZY_WARM = FuzzyVal(300, 350, 420, 500, label="~warm")
+FRAGILITY_VISCOUS_GLYCEROL = "viscousGlycerol"
+FRAGILITY_VISCOUS_GLYCEROL_MAX_SHEAR = 900
 
 _DSL_LEXICON_TOKENS: dict[str, FuzzyVal] = {
     "roomTemp": FUZZY_ROOM_TEMP,
