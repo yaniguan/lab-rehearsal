@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 import sys
 
@@ -13,6 +14,7 @@ if str(SRC_DIR) not in sys.path:
 
 from lab_rehearsal import rehearse, verify  # noqa: E402
 from lab_rehearsal.deck_collision import (  # noqa: E402
+    DECK_RULES_VERSION,
     DECK_RULE_NAMES,
     LabwareGeometry,
     build_deck_model,
@@ -154,3 +156,246 @@ def test_monte_carlo_is_skipped_behind_deck_gate() -> None:
     )
     assert clean["monte_carlo_skipped"] is False
     assert clean["deterministic_approved"] is True
+
+
+# ---------------------------------------------------------------------------
+# Issue #48: the deck gate runs on the wire node and the CLI approval path
+# ---------------------------------------------------------------------------
+
+
+def _wire_module():
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    import autolab_wire
+
+    return autolab_wire
+
+
+def test_issue_48_layout_from_compiled_wire_deck_mapping() -> None:
+    """The gate layout must mirror the labware the compiled protocol actually loads."""
+    from lab_rehearsal.adapters import wire_deck_mapping
+    from lab_rehearsal.deck_collision import layout_from_deck_mapping
+
+    layout = layout_from_deck_mapping(wire_deck_mapping("p300_single_gen2"), channels=1)
+    assert layout["tip_labware"] == "tiprack"
+    assert layout["labware"]["tiprack"] == {
+        "load_name": "opentrons_96_tiprack_300ul",
+        "slot": "1",
+    }
+    assert layout["labware"]["res"]["load_name"] == "nest_12_reservoir_15ml"
+    assert layout["labware"]["plate"]["load_name"] == "corning_96_wellplate_360ul_flat"
+
+    # Tip rack load name follows the pipette model, as it does in the compiled protocol.
+    for model, tiprack in (
+        ("p20_single_gen2", "opentrons_96_tiprack_20ul"),
+        ("p1000_single_gen2", "opentrons_96_tiprack_1000ul"),
+    ):
+        lay = layout_from_deck_mapping(wire_deck_mapping(model), channels=1)
+        assert lay["labware"]["tiprack"]["load_name"] == tiprack
+
+    # The stepbot dialect (`labware` + numeric `slot`) and module keys are both accepted.
+    stepbot_like = layout_from_deck_mapping(
+        {
+            "plate": {"labware": "corning_96_wellplate_360ul_flat", "slot": 1},
+            "res": {"labware": "nest_12_reservoir_15ml", "slot": 2, "module": "temperatureModuleV2"},
+            "tips": {"labware": "opentrons_96_tiprack_300ul", "slot": 3},
+        }
+    )
+    assert stepbot_like["labware"]["plate"]["slot"] == "1"
+    assert stepbot_like["labware"]["res"]["module"] == "temperatureModuleV2"
+
+
+def test_issue_48_wire_packet_runs_the_deck_gate_and_reports_its_verdict(tmp_path: Path) -> None:
+    """A default wire packet stays approved but now carries the gate verdict."""
+    autolab_wire = _wire_module()
+    res = autolab_wire.process_packet(
+        {
+            "parsed_spans": {"volume_ul": 250.0},
+            "memory_path": str(tmp_path / "mem.jsonl"),
+        }
+    )
+    assert res["halted"] is False
+    assert res["rehearsal"]["deck_approved"] is True
+    assert res["rehearsal"]["deck_rules_version"] == DECK_RULES_VERSION
+    # The compiled deck is exactly the layout the gate was handed.
+    assert res["rehearsal"]["protocol_yaml_dict"]["deck"] == {
+        "1": {"load_name": "opentrons_96_tiprack_300ul"},
+        "2": {"load_name": "nest_12_reservoir_15ml"},
+        "3": {"load_name": "corning_96_wellplate_360ul_flat"},
+    }
+
+
+def test_issue_48_wire_packet_halts_on_planted_heater_shaker_conflict(tmp_path: Path) -> None:
+    """A Heater-Shaker adjacency conflict must halt the wire node, not reach hardware."""
+    autolab_wire = _wire_module()
+    res = autolab_wire.process_packet(
+        {
+            "parsed_spans": {"volume_ul": 250.0},
+            "memory_path": str(tmp_path / "mem.jsonl"),
+            "deck_layout": {
+                "robot": "OT-2",
+                "channels": 1,
+                "deck": {
+                    "1": {"load_name": "opentrons_96_tiprack_300ul"},
+                    "2": {
+                        "load_name": "nest_12_reservoir_15ml",
+                        "module": "heaterShakerModuleV1",
+                    },
+                    "3": {
+                        "load_name": "corning_96_wellplate_360ul_flat",
+                        "module": "temperatureModuleV2",
+                    },
+                },
+            },
+        }
+    )
+    assert res["halted"] is True
+    assert res["halt_reason"] == "L4_REHEARSAL_BLOCK"
+    assert res["rehearsal"]["deck_approved"] is False
+    assert res["rehearsal"]["protocol_yaml_dict"] is None
+    assert "deck_conflict" in {v["rule"] for v in res["rehearsal"]["violations"]}
+
+
+def test_issue_48_wire_packet_halts_on_low_travel_z(tmp_path: Path) -> None:
+    """A planted low `travel_z` must halt with `no_collision` and never compile."""
+    autolab_wire = _wire_module()
+    steps = [
+        {"op": "pick_up_tip"},
+        {"op": "aspirate", "loc": "res:1", "vol": 100.0},
+        {"op": "dispense", "loc": "plate:A1", "vol": 100.0, "travel_z": 20.0},
+        {"op": "drop_tip"},
+    ]
+    res = autolab_wire.process_packet(
+        {
+            "rehearsal_steps": copy.deepcopy(steps),
+            "memory_path": str(tmp_path / "mem.jsonl"),
+        }
+    )
+    assert res["halted"] is True
+    assert res["halt_reason"] == "L4_REHEARSAL_BLOCK"
+    assert res["rehearsal"]["deck_approved"] is False
+    assert "no_collision" in {v["rule"] for v in res["rehearsal"]["violations"]}
+
+    # Raising the travel height over the 31.4 mm reservoir clears the gate, and `travel_z`
+    # never reaches the unchanged core step schema.
+    high = copy.deepcopy(steps)
+    high[2]["travel_z"] = 60.0
+    ok = autolab_wire.process_packet(
+        {
+            "rehearsal_steps": high,
+            "memory_path": str(tmp_path / "mem2.jsonl"),
+        }
+    )
+    assert ok["rehearsal"]["deck_approved"] is True
+    assert "schema_valid" not in {v["rule"] for v in ok["rehearsal"]["violations"]}
+
+
+def test_issue_48_wire_rejects_unusable_deck_layout(tmp_path: Path) -> None:
+    """An unresolvable layout denies the packet rather than leaving it silently ungated."""
+    autolab_wire = _wire_module()
+    for bad in ("nonsense", {"deck": {"1": {"load_name": "no_such_labware_v1"}}}):
+        res = autolab_wire.process_packet(
+            {
+                "parsed_spans": {"volume_ul": 250.0},
+                "memory_path": str(tmp_path / f"mem_{abs(hash(str(bad)))}.jsonl"),
+                "deck_layout": bad,
+            }
+        )
+        assert res["halted"] is True, bad
+        assert res["rehearsal"]["deck_approved"] is False, bad
+        assert "deck_conflict" in {v["rule"] for v in res["rehearsal"]["violations"]}, bad
+
+
+def test_issue_48_process_packet_matches_check_deck_on_the_whole_suite(tmp_path: Path) -> None:
+    """Every planted and mutation case gets the same deck verdict through the wire node."""
+    autolab_wire = _wire_module()
+    cases = [*build_planted_suite(), *build_mutation_suite()]
+    assert len(cases) == 94
+
+    mem = tmp_path / "suite.jsonl"
+    disagreements: list[str] = []
+    for case in cases:
+        expected_denied = bool(check_deck(case["steps"], case["layout"]))
+        res = autolab_wire.process_packet(
+            {
+                "rehearsal_steps": copy.deepcopy(case["steps"]),
+                "memory_path": str(mem),
+                "deck_layout": case["layout"],
+            }
+        )
+        if bool(res["rehearsal"]["deck_approved"]) != (not expected_denied):
+            disagreements.append(case["id"])
+    assert disagreements == []
+
+
+def test_issue_48_cli_deck_layout_gates_monte_carlo(tmp_path: Path, capsys) -> None:
+    """`--deck-layout` denies infeasible plans and withholds the Monte Carlo risk number."""
+    from lab_rehearsal import cli
+
+    steps = [
+        {"op": "pick_up_tip"},
+        {"op": "aspirate", "loc": "res:1", "vol": 100.0},
+        {"op": "dispense", "loc": "plate:A1", "vol": 100.0, "travel_z": 20.0},
+        {"op": "drop_tip"},
+    ]
+    proto = tmp_path / "proto.json"
+    proto.write_text(json.dumps(steps))
+    layout = tmp_path / "layout.json"
+    layout.write_text(
+        json.dumps(
+            {
+                "robot": "OT-2",
+                "channels": 1,
+                "deck": {
+                    "1": {"load_name": "opentrons_96_tiprack_300ul"},
+                    "2": {"load_name": "nest_12_reservoir_15ml"},
+                    "3": {"load_name": "corning_96_wellplate_360ul_flat"},
+                },
+            }
+        )
+    )
+
+    for backend in ("scalar", "batched"):
+        rc = cli.main(
+            [
+                str(proto),
+                "--deck-layout",
+                str(layout),
+                "--monte-carlo",
+                "32",
+                "--mc-backend",
+                backend,
+                "--json",
+                "--memory",
+                str(tmp_path / f"mem_{backend}.jsonl"),
+            ]
+        )
+        out = capsys.readouterr().out
+        payload = json.loads(out[out.index("[") :])
+        assert rc == 1, backend
+        assert payload[0]["deck_gate"]["approved"] is False, backend
+        assert payload[0]["deck_gate"]["violations"][0]["rule"] == "no_collision", backend
+        # No risk number is produced for a deck-infeasible plan on either backend.
+        assert payload[0]["monte_carlo"]["monte_carlo_skipped"] is True, backend
+        assert payload[0]["monte_carlo"]["skip_reason"] == "deck_gate_denied", backend
+
+    # A feasible travel height clears the gate and the Monte Carlo runs normally.
+    steps[2]["travel_z"] = 60.0
+    proto.write_text(json.dumps(steps))
+    rc_ok = cli.main(
+        [
+            str(proto),
+            "--deck-layout",
+            str(layout),
+            "--monte-carlo",
+            "32",
+            "--json",
+            "--memory",
+            str(tmp_path / "mem_ok.jsonl"),
+        ]
+    )
+    out_ok = capsys.readouterr().out
+    payload_ok = json.loads(out_ok[out_ok.index("[") :])
+    assert rc_ok == 0
+    assert payload_ok[0]["deck_gate"]["approved"] is True
+    assert payload_ok[0]["monte_carlo"].get("monte_carlo_skipped") is not True

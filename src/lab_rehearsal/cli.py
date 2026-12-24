@@ -11,6 +11,13 @@ from typing import Any, Sequence
 
 from .adapters import from_lablean, from_stepbot, from_twinstep
 from .batched_mc import rehearse_batched_monte_carlo
+from .deck_collision import (
+    DECK_RULES_VERSION,
+    check_deck,
+    gated_batched_monte_carlo,
+    layout_from_deck_mapping,
+    strip_motion_keys,
+)
 from .open_datasets import convert_open_protocol
 from .core import (
     DEFAULT_DECK_SPEC,
@@ -223,6 +230,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Random seed for --monte-carlo rollouts (default: 42).",
     )
     parser.add_argument(
+        "--deck-layout",
+        type=Path,
+        default=None,
+        help=(
+            "Path to a JSON deck layout. Runs the deck collision/reachability gate and routes "
+            "--monte-carlo through the gate so deck-infeasible plans get no risk number."
+        ),
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Emit structured JSON results to stdout.",
@@ -261,6 +277,19 @@ def main(argv: Sequence[str] | None = None, *, default_demo_dir: Path | None = N
         fast_deny_known_failures=args.fast_deny,
     )
 
+    deck_layout: dict[str, Any] | None = None
+    if args.deck_layout is not None:
+        raw_layout = json.loads(args.deck_layout.read_text())
+        deck_layout = (
+            raw_layout
+            if "labware" in raw_layout
+            else layout_from_deck_mapping(
+                raw_layout.get("deck", raw_layout),
+                channels=int(raw_layout.get("channels", 1)),
+                robot=str(raw_layout.get("robot", "OT-2")),
+            )
+        )
+
     all_passed = True
     json_results: list[dict[str, Any]] = []
     for raw_p in args.protocols:
@@ -287,30 +316,63 @@ def main(argv: Sequence[str] | None = None, *, default_demo_dir: Path | None = N
                 strict_tenths=file_spec.strict_tenths,
             )
         session.spec = file_spec
-        res = session.evaluate_protocol(p_path.name, steps)
+        # `travel_z` is a deck-gate motion annotation outside the core step schema.
+        core_steps = strip_motion_keys(steps) if isinstance(steps, list) else steps
+        res = session.evaluate_protocol(p_path.name, core_steps)
         if not res["approved"]:
             all_passed = False
 
+        deck_report = None
+        if deck_layout is not None and isinstance(steps, list):
+            deck_violations = check_deck(steps, deck_layout)
+            deck_report = {
+                "approved": not deck_violations,
+                "rules_version": DECK_RULES_VERSION,
+                "violations": [dict(v) for v in deck_violations],
+            }
+            if deck_violations:
+                all_passed = False
+                print(f"  deck gate: {len(deck_violations)} violation(s)")
+                for v in deck_violations:
+                    print(f"    step {v.get('step', 0)} {v.get('rule')}: {v.get('message')}")
+
         mc_report = None
-        if args.monte_carlo > 0 and isinstance(steps, list):
+        deck_denied = bool(deck_report is not None and not deck_report["approved"])
+        if args.monte_carlo > 0 and isinstance(steps, list) and deck_denied:
+            # A deck-infeasible plan must not get a Monte Carlo risk number on any backend.
+            mc_report = {
+                "monte_carlo_skipped": True,
+                "skip_reason": "deck_gate_denied",
+                "hardware_gate_approved": False,
+                "deck_violations": deck_report["violations"],
+            }
+            print("  monte carlo skipped: deck gate denied the plan")
+        elif args.monte_carlo > 0 and isinstance(steps, list):
             if args.mc_backend == "scalar":
                 mc_report = rehearse_monte_carlo(
-                    steps,
+                    core_steps,
                     n_rollouts=args.monte_carlo,
                     seed=args.seed,
                     spec=file_spec,
                 )
             else:
                 b_mode = "auto" if args.mc_backend == "batched" else args.mc_backend
-                mc_report = rehearse_batched_monte_carlo(
-                    steps,
-                    n_worlds=args.monte_carlo,
-                    seed=args.seed,
-                    spec=file_spec,
-                    backend=b_mode,  # type: ignore[arg-type]
-                    device=args.mc_device,
-                )
-                if not mc_report["hardware_gate_approved"]:
+                mc_kwargs: dict[str, Any] = {
+                    "n_worlds": args.monte_carlo,
+                    "seed": args.seed,
+                    "spec": file_spec,
+                    "backend": b_mode,
+                    "device": args.mc_device,
+                }
+                if deck_layout is not None:
+                    # A deck-infeasible plan must not get a Monte Carlo risk number at all.
+                    mc_report = gated_batched_monte_carlo(steps, deck_layout, **mc_kwargs)
+                else:
+                    mc_report = rehearse_batched_monte_carlo(core_steps, **mc_kwargs)
+                if mc_report.get("monte_carlo_skipped"):
+                    all_passed = False
+                    print("  monte carlo skipped: deck gate denied the plan")
+                elif not mc_report["hardware_gate_approved"]:
                     all_passed = False
 
         if args.json:
@@ -326,6 +388,7 @@ def main(argv: Sequence[str] | None = None, *, default_demo_dir: Path | None = N
                     "run": res["run"],
                     "run_id": res["run_id"],
                     "monte_carlo": mc_report,
+                    "deck_gate": deck_report,
                 }
             )
         else:

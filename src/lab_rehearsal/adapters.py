@@ -854,23 +854,18 @@ def _well_for_row(loc: str, row_ch: str, fmt_well_fn: Any) -> str:
     return fmt_well_fn(loc)
 
 
-def to_stepbot(
+def resolve_export_pipette_model(
     steps: Sequence[Mapping[str, Any]],
-    *,
-    name: str = "Exported lab-rehearsal protocol",
-    spec: DeckSpec = DEFAULT_DECK_SPEC,
-    wire_format: bool = False,
+    spec: DeckSpec,
     pipette_model: str | None = None,
-) -> dict[str, Any]:
-    """Export `lab-rehearsal` micro-steps into a declarative `stepbot` protocol mapping.
+    *,
+    wire_format: bool = False,
+) -> tuple[str, bool]:
+    """Resolve the exported pipette model and whether native 8-channel steps are kept.
 
-    When `wire_format=True`, emits the Opentrons API `2.16` `autolab-wire/v1` dialect
-    (`deck["1".."3"]`, `pipettes.right.instrument_name`, `steps[].action`) directly
-    consumable by `stepbot.autolab_wire.compile_stage` and `lab-verify`.
+    Shared by `to_stepbot` and the wire deck gate so the gated layout can never disagree with
+    the labware the compiled protocol actually loads.
     """
-    mount = "right" if wire_format else "left"
-    fmt_well = _to_wire_well if wire_format else _to_stepbot_alias_well
-
     pip_ops = [
         s
         for s in steps
@@ -901,6 +896,47 @@ def to_stepbot(
     )
     if wire_format and "multi" in resolved_model and not use_native_8ch:
         resolved_model = resolved_model.replace("multi", "single")
+    return resolved_model, use_native_8ch
+
+
+def export_tiprack_load_name(resolved_model: str) -> str:
+    """Tip rack load name selected for an exported pipette model."""
+    if "p20" in resolved_model:
+        return "opentrons_96_tiprack_20ul"
+    if "p1000" in resolved_model:
+        return "opentrons_96_tiprack_1000ul"
+    return "opentrons_96_tiprack_300ul"
+
+
+def wire_deck_mapping(resolved_model: str) -> dict[str, dict[str, str]]:
+    """Slot -> labware mapping of the compiled `autolab-wire/v1` deck."""
+    return {
+        "1": {"load_name": export_tiprack_load_name(resolved_model)},
+        "2": {"load_name": "nest_12_reservoir_15ml"},
+        "3": {"load_name": "corning_96_wellplate_360ul_flat"},
+    }
+
+
+def to_stepbot(
+    steps: Sequence[Mapping[str, Any]],
+    *,
+    name: str = "Exported lab-rehearsal protocol",
+    spec: DeckSpec = DEFAULT_DECK_SPEC,
+    wire_format: bool = False,
+    pipette_model: str | None = None,
+) -> dict[str, Any]:
+    """Export `lab-rehearsal` micro-steps into a declarative `stepbot` protocol mapping.
+
+    When `wire_format=True`, emits the Opentrons API `2.16` `autolab-wire/v1` dialect
+    (`deck["1".."3"]`, `pipettes.right.instrument_name`, `steps[].action`) directly
+    consumable by `stepbot.autolab_wire.compile_stage` and `lab-verify`.
+    """
+    mount = "right" if wire_format else "left"
+    fmt_well = _to_wire_well if wire_format else _to_stepbot_alias_well
+
+    resolved_model, use_native_8ch = resolve_export_pipette_model(
+        steps, spec, pipette_model, wire_format=wire_format
+    )
 
     if not wire_format:
         sb_steps: list[dict[str, Any]] = []
@@ -1051,15 +1087,7 @@ def to_stepbot(
             else:
                 liquids_out[liq] = {"wells": sb_well, "volume": float(vol)}
 
-        tip_labware = (
-            "opentrons_96_tiprack_20ul"
-            if "p20" in resolved_model
-            else (
-                "opentrons_96_tiprack_1000ul"
-                if "p1000" in resolved_model
-                else "opentrons_96_tiprack_300ul"
-            )
-        )
+        tip_labware = export_tiprack_load_name(resolved_model)
         return {
             "metadata": {"name": name, "description": "Exported from lab-rehearsal"},
             "deck": {
@@ -1352,25 +1380,12 @@ def to_stepbot(
                 wire_steps.append(act)
             stepbot_tip_open = True
 
-    tiprack_load_name = (
-        "opentrons_96_tiprack_20ul"
-        if "p20" in resolved_model
-        else (
-            "opentrons_96_tiprack_1000ul"
-            if "p1000" in resolved_model
-            else "opentrons_96_tiprack_300ul"
-        )
-    )
     wire_doc: dict[str, Any] = {
         "metadata": {
             "protocolName": name,
             "apiLevel": "2.16",
         },
-        "deck": {
-            "1": {"load_name": tiprack_load_name},
-            "2": {"load_name": "nest_12_reservoir_15ml"},
-            "3": {"load_name": "corning_96_wellplate_360ul_flat"},
-        },
+        "deck": wire_deck_mapping(resolved_model),
         "pipettes": {
             mount: {
                 "instrument_name": resolved_model,

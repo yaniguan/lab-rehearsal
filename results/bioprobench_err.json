@@ -1,0 +1,139 @@
+{
+  "paired_detection": {
+    "block_rate_clean": 0.2342,
+    "block_rate_corrupted": 0.2218,
+    "net_detection": -4,
+    "paired_records": 257,
+    "right_direction_flips": 1,
+    "wrong_direction_flips": 5
+  },
+  "per_error_type": {
+    "operation": {
+      "confusion": {
+        "corrupted_BLOCK__corrected_BLOCK": 13,
+        "corrupted_PASS__corrected_BLOCK": 1,
+        "corrupted_PASS__corrected_PASS": 64
+      },
+      "identical_steps": 51,
+      "identical_steps_and_unmodelled": 43,
+      "paired_records": 78,
+      "right_direction_flips": 0,
+      "unmodelled_fields": {
+        "cell_count": 1,
+        "centrifugal_force": 5,
+        "dilution_ratio": 1,
+        "flow_rate": 1,
+        "macro_volume": 2,
+        "mass_concentration": 1,
+        "molarity": 6,
+        "non_deck_operation": 10,
+        "rotation_speed": 3,
+        "solid_mass": 3
+      },
+      "wrong_direction_flips": 1
+    },
+    "parameter": {
+      "confusion": {
+        "corrupted_BLOCK__corrected_BLOCK": 14,
+        "corrupted_BLOCK__corrected_PASS": 1,
+        "corrupted_PASS__corrected_BLOCK": 4,
+        "corrupted_PASS__corrected_PASS": 50
+      },
+      "identical_steps": 42,
+      "identical_steps_and_unmodelled": 25,
+      "paired_records": 69,
+      "right_direction_flips": 1,
+      "unmodelled_fields": {
+        "activity_concentration": 1,
+        "cell_count": 2,
+        "centrifugal_force": 1,
+        "gas_percent": 5,
+        "macro_volume": 1,
+        "mass_concentration": 4,
+        "molarity": 25,
+        "optical_density": 1,
+        "ph": 3,
+        "rotation_speed": 1,
+        "solid_mass": 6
+      },
+      "wrong_direction_flips": 4
+    },
+    "reagent": {
+      "confusion": {
+        "corrupted_BLOCK__corrected_BLOCK": 29,
+        "corrupted_PASS__corrected_PASS": 81
+      },
+      "identical_steps": 107,
+      "identical_steps_and_unmodelled": 78,
+      "paired_records": 110,
+      "right_direction_flips": 0,
+      "unmodelled_fields": {
+        "centrifugal_force": 1,
+        "dilution_ratio": 6,
+        "gas_percent": 1,
+        "mass_concentration": 20,
+        "molarity": 53,
+        "non_deck_operation": 5,
+        "optical_density": 1,
+        "ph": 3,
+        "rotation_speed": 1,
+        "solid_mass": 19
+      },
+      "wrong_direction_flips": 0
+    }
+  },
+  "source": {
+    "dataset_id": "bioprobench",
+    "eval_only": true,
+    "spdx": "CC-BY-NC-4.0",
+    "split": "ERR_test.json"
+  },
+  "subsets": {
+    "clean": {
+      "converted_records": 269,
+      "rules": {
+        "enough_liquid": 28,
+        "high_temp_requires_seal": 2,
+        "incubate_temp_duration_bounds": 4,
+        "no_overfill": 27,
+        "thawed_before_pipetting": 1,
+        "unsealed_before_pipetting": 1,
+        "volume_in_range": 92
+      },
+      "twin_block": 63,
+      "twin_pass": 206
+    },
+    "corrupted": {
+      "converted_records": 257,
+      "rules": {
+        "enough_liquid": 31,
+        "high_temp_requires_seal": 3,
+        "incubate_temp_duration_bounds": 2,
+        "no_overfill": 20,
+        "volume_in_range": 72
+      },
+      "twin_block": 57,
+      "twin_pass": 200
+    },
+    "unconvertible": {
+      "clean": 333,
+      "corrupted": 341
+    },
+    "unconvertible_unmodelled_fields": {
+      "cell_count": 1,
+      "centrifugal_force": 68,
+      "dilution_ratio": 3,
+      "flow_rate": 4,
+      "gas_percent": 5,
+      "macro_volume": 73,
+      "mass_concentration": 25,
+      "molarity": 91,
+      "non_deck_operation": 229,
+      "optical_density": 3,
+      "ph": 23,
+      "rotation_speed": 17,
+      "solid_mass": 17
+    }
+  },
+  "total_records": 1200
+}

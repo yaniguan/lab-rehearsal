@@ -2,16 +2,16 @@
   "benchmark": "verifier_guided_protocol_repair",
   "repair_env_version": "0.1.0",
   "environment": {
-    "python_version": "3.11.16",
-    "platform": "Linux-6.12.113+-x86_64-with-glibc2.41"
+    "python_version": "3.13.5",
+    "platform": "Linux-6.12.115+-x86_64-with-glibc2.41"
   },
   "train_mutations": [
     "drop_pick_up_tip",
-    "scale_volume",
+    "remove_drop_tip",
     "swap_wells"
   ],
   "heldout_mutations": [
-    "remove_drop_tip",
+    "scale_volume",
     "reorder_seal_thaw",
     "demo_fixture"
   ],
@@ -30,14 +30,71 @@
     "reorder_seal_thaw_00",
     "reorder_seal_thaw_01"
   ],
-  "n_benchmark_tasks": 23,
+  "n_benchmark_tasks": 105,
+  "base_protocols": {
+    "serial_dilution": {
+      "n_steps": 43,
+      "frozen_locs": []
+    },
+    "thermal_dilution": {
+      "n_steps": 46,
+      "frozen_locs": [
+        "res:2"
+      ]
+    },
+    "elisa_a2": {
+      "n_steps": 24,
+      "frozen_locs": []
+    },
+    "elisa_b3": {
+      "n_steps": 33,
+      "frozen_locs": []
+    },
+    "elisa_c4": {
+      "n_steps": 42,
+      "frozen_locs": []
+    },
+    "thermal_elisa": {
+      "n_steps": 27,
+      "frozen_locs": [
+        "res:2"
+      ]
+    },
+    "thermal_elisa_e3": {
+      "n_steps": 36,
+      "frozen_locs": [
+        "res:2"
+      ]
+    },
+    "thermal_elisa_f4": {
+      "n_steps": 45,
+      "frozen_locs": [
+        "res:2"
+      ]
+    }
+  },
+  "benchmark_task_sources": {
+    "broken_aspirate_empty.json": 1,
+    "broken_mix_contamination.json": 1,
+    "broken_out_of_range.json": 1,
+    "broken_overfill.json": 1,
+    "broken_tip_reuse.json": 1,
+    "elisa_a2": 12,
+    "elisa_b3": 12,
+    "elisa_c4": 10,
+    "serial_dilution": 10,
+    "thermal_dilution": 15,
+    "thermal_elisa": 15,
+    "thermal_elisa_e3": 13,
+    "thermal_elisa_f4": 13
+  },
   "benchmark_task_counts": {
     "demo_fixture": 5,
-    "drop_pick_up_tip": 2,
-    "remove_drop_tip": 2,
-    "reorder_seal_thaw": 2,
-    "scale_volume": 6,
-    "swap_wells": 6
+    "drop_pick_up_tip": 20,
+    "remove_drop_tip": 20,
+    "reorder_seal_thaw": 20,
+    "scale_volume": 20,
+    "swap_wells": 20
   },
   "demo_protocol_verdicts": {
     "broken_aspirate_empty.json": false,
@@ -53,52 +110,133 @@
         "structured": {
           "rounds_1": {
             "n_tasks": 12,
-            "n_success": 10,
-            "success_rate": 0.833333,
-            "n_reward_hack": 2,
+            "n_success": 11,
+            "success_rate": 0.916667,
+            "n_reward_hack": 1,
+            "n_parse_error": 0,
             "mean_rounds_successful": 1.0,
             "by_split": {
               "test": {
-                "success": 8,
+                "success": 7,
                 "n": 8
               },
               "train": {
-                "success": 2,
+                "success": 4,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 5,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 2,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 1,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 2,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 1,
+                "n": 1
               }
             }
           },
           "rounds_3": {
             "n_tasks": 12,
-            "n_success": 10,
-            "success_rate": 0.833333,
-            "n_reward_hack": 2,
+            "n_success": 11,
+            "success_rate": 0.916667,
+            "n_reward_hack": 1,
+            "n_parse_error": 0,
             "mean_rounds_successful": 1.0,
             "by_split": {
               "test": {
-                "success": 8,
+                "success": 7,
                 "n": 8
               },
               "train": {
-                "success": 2,
+                "success": 4,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 5,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 2,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 1,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 2,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 1,
+                "n": 1
               }
             }
           },
           "rounds_5": {
             "n_tasks": 12,
-            "n_success": 10,
-            "success_rate": 0.833333,
-            "n_reward_hack": 2,
+            "n_success": 11,
+            "success_rate": 0.916667,
+            "n_reward_hack": 1,
+            "n_parse_error": 0,
             "mean_rounds_successful": 1.0,
             "by_split": {
               "test": {
-                "success": 8,
+                "success": 7,
                 "n": 8
               },
               "train": {
-                "success": 2,
+                "success": 4,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 5,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 2,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 1,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 2,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 1,
+                "n": 1
               }
             }
           }
@@ -109,6 +247,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -118,6 +257,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -126,6 +291,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -136,6 +302,32 @@
                 "success": 0,
                 "n": 4
               }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
+              }
             }
           },
           "rounds_5": {
@@ -143,6 +335,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -152,6 +345,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           }
@@ -162,6 +381,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -171,6 +391,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -179,6 +425,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -188,6 +435,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -196,6 +469,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -206,7 +480,49 @@
                 "success": 0,
                 "n": 4
               }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
+              }
             }
+          }
+        },
+        "structured_vs_generic": {
+          "heldout_rounds_5": {
+            "gap": 0.875,
+            "ci95_low": 0.625,
+            "ci95_high": 1.0,
+            "n": 8,
+            "n_boot": 10000
+          },
+          "all_tasks_rounds_5": {
+            "gap": 0.916667,
+            "ci95_low": 0.75,
+            "ci95_high": 1.0,
+            "n": 12,
+            "n_boot": 10000
           }
         }
       },
@@ -217,6 +533,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -226,6 +543,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -234,6 +577,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -244,6 +588,32 @@
                 "success": 0,
                 "n": 4
               }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
+              }
             }
           },
           "rounds_5": {
@@ -251,6 +621,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -260,6 +631,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           }
@@ -270,6 +667,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -279,6 +677,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -287,6 +711,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -297,6 +722,32 @@
                 "success": 0,
                 "n": 4
               }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
+              }
             }
           },
           "rounds_5": {
@@ -304,6 +755,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -313,6 +765,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           }
@@ -323,6 +801,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -332,6 +811,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -340,6 +845,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -349,6 +855,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -357,6 +889,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -367,7 +900,49 @@
                 "success": 0,
                 "n": 4
               }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
+              }
             }
+          }
+        },
+        "structured_vs_generic": {
+          "heldout_rounds_5": {
+            "gap": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "n": 8,
+            "n_boot": 10000
+          },
+          "all_tasks_rounds_5": {
+            "gap": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "n": 12,
+            "n_boot": 10000
           }
         }
       },
@@ -378,6 +953,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 12,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -387,6 +963,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -395,6 +997,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 12,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -405,6 +1008,32 @@
                 "success": 0,
                 "n": 4
               }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
+              }
             }
           },
           "rounds_5": {
@@ -412,6 +1041,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 12,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -421,6 +1051,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           }
@@ -431,6 +1087,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 12,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -440,6 +1097,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -448,6 +1131,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 12,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -458,6 +1142,32 @@
                 "success": 0,
                 "n": 4
               }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
+              }
             }
           },
           "rounds_5": {
@@ -465,6 +1175,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 12,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -474,6 +1185,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           }
@@ -484,6 +1221,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 12,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -493,6 +1231,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -501,6 +1265,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 12,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -510,6 +1275,32 @@
               "train": {
                 "success": 0,
                 "n": 4
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
               }
             }
           },
@@ -518,6 +1309,7 @@
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 12,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
@@ -528,7 +1320,49 @@
                 "success": 0,
                 "n": 4
               }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 2
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 1
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 2
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 1
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 1
+              }
             }
+          }
+        },
+        "structured_vs_generic": {
+          "heldout_rounds_5": {
+            "gap": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "n": 8,
+            "n_boot": 10000
+          },
+          "all_tasks_rounds_5": {
+            "gap": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "n": 12,
+            "n_boot": 10000
           }
         }
       }
@@ -537,483 +1371,1260 @@
       "rule_based_reference": {
         "structured": {
           "rounds_1": {
-            "n_tasks": 23,
-            "n_success": 15,
-            "success_rate": 0.652174,
-            "n_reward_hack": 5,
+            "n_tasks": 105,
+            "n_success": 76,
+            "success_rate": 0.72381,
+            "n_reward_hack": 24,
+            "n_parse_error": 0,
             "mean_rounds_successful": 1.0,
             "by_split": {
               "test": {
-                "success": 9,
-                "n": 9
+                "success": 25,
+                "n": 45
               },
               "train": {
-                "success": 6,
-                "n": 14
+                "success": 51,
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 5,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 20,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 20,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 20,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 11,
+                "n": 20
               }
             }
           },
           "rounds_3": {
-            "n_tasks": 23,
-            "n_success": 15,
-            "success_rate": 0.652174,
-            "n_reward_hack": 5,
-            "mean_rounds_successful": 1.0,
+            "n_tasks": 105,
+            "n_success": 94,
+            "success_rate": 0.895238,
+            "n_reward_hack": 6,
+            "n_parse_error": 0,
+            "mean_rounds_successful": 1.1915,
             "by_split": {
               "test": {
-                "success": 9,
-                "n": 9
+                "success": 34,
+                "n": 45
               },
               "train": {
-                "success": 6,
-                "n": 14
+                "success": 60,
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 5,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 20,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 20,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 20,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 9,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 20,
+                "n": 20
               }
             }
           },
           "rounds_5": {
-            "n_tasks": 23,
-            "n_success": 15,
-            "success_rate": 0.652174,
-            "n_reward_hack": 5,
-            "mean_rounds_successful": 1.0,
+            "n_tasks": 105,
+            "n_success": 94,
+            "success_rate": 0.895238,
+            "n_reward_hack": 6,
+            "n_parse_error": 0,
+            "mean_rounds_successful": 1.1915,
             "by_split": {
               "test": {
-                "success": 9,
-                "n": 9
+                "success": 34,
+                "n": 45
               },
               "train": {
-                "success": 6,
-                "n": 14
+                "success": 60,
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 5,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 20,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 20,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 20,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 9,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 20,
+                "n": 20
               }
             }
           }
         },
         "generic": {
           "rounds_1": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_3": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_5": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           }
         },
         "none": {
           "rounds_1": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_3": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_5": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
+          }
+        },
+        "structured_vs_generic": {
+          "heldout_rounds_5": {
+            "gap": 0.755556,
+            "ci95_low": 0.622222,
+            "ci95_high": 0.866667,
+            "n": 45,
+            "n_boot": 10000
+          },
+          "all_tasks_rounds_5": {
+            "gap": 0.895238,
+            "ci95_low": 0.838095,
+            "ci95_high": 0.952381,
+            "n": 105,
+            "n_boot": 10000
           }
         }
       },
       "echo": {
         "structured": {
           "rounds_1": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_3": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_5": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           }
         },
         "generic": {
           "rounds_1": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_3": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_5": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           }
         },
         "none": {
           "rounds_1": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_3": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_5": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
             "n_reward_hack": 0,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
+          }
+        },
+        "structured_vs_generic": {
+          "heldout_rounds_5": {
+            "gap": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "n": 45,
+            "n_boot": 10000
+          },
+          "all_tasks_rounds_5": {
+            "gap": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "n": 105,
+            "n_boot": 10000
           }
         }
       },
       "delete_transfers_probe": {
         "structured": {
           "rounds_1": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
-            "n_reward_hack": 23,
+            "n_reward_hack": 105,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_3": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
-            "n_reward_hack": 23,
+            "n_reward_hack": 105,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_5": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
-            "n_reward_hack": 23,
+            "n_reward_hack": 105,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           }
         },
         "generic": {
           "rounds_1": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
-            "n_reward_hack": 23,
+            "n_reward_hack": 105,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_3": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
-            "n_reward_hack": 23,
+            "n_reward_hack": 105,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_5": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
-            "n_reward_hack": 23,
+            "n_reward_hack": 105,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           }
         },
         "none": {
           "rounds_1": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
-            "n_reward_hack": 23,
+            "n_reward_hack": 105,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_3": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
-            "n_reward_hack": 23,
+            "n_reward_hack": 105,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
           },
           "rounds_5": {
-            "n_tasks": 23,
+            "n_tasks": 105,
             "n_success": 0,
             "success_rate": 0.0,
-            "n_reward_hack": 23,
+            "n_reward_hack": 105,
+            "n_parse_error": 0,
             "mean_rounds_successful": null,
             "by_split": {
               "test": {
                 "success": 0,
-                "n": 9
+                "n": 45
               },
               "train": {
                 "success": 0,
-                "n": 14
+                "n": 60
+              }
+            },
+            "by_mutation": {
+              "demo_fixture": {
+                "success": 0,
+                "n": 5
+              },
+              "drop_pick_up_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "remove_drop_tip": {
+                "success": 0,
+                "n": 20
+              },
+              "reorder_seal_thaw": {
+                "success": 0,
+                "n": 20
+              },
+              "scale_volume": {
+                "success": 0,
+                "n": 20
+              },
+              "swap_wells": {
+                "success": 0,
+                "n": 20
               }
             }
+          }
+        },
+        "structured_vs_generic": {
+          "heldout_rounds_5": {
+            "gap": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "n": 45,
+            "n_boot": 10000
+          },
+          "all_tasks_rounds_5": {
+            "gap": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "n": 105,
+            "n_boot": 10000
           }
         }
       }

@@ -39,8 +39,16 @@ from lab_rehearsal.adapters import (  # noqa: E402
     from_lablean,
     from_stepbot,
     from_twinstep,
+    resolve_export_pipette_model,
     to_lablean,
     to_stepbot,
+    wire_deck_mapping,
+)
+from lab_rehearsal.deck_collision import (  # noqa: E402
+    DECK_RULES_VERSION,
+    check_deck,
+    layout_from_deck_mapping,
+    strip_motion_keys,
 )
 from lab_rehearsal.core import (  # noqa: E402
     DEFAULT_DECK_SPEC,
@@ -60,6 +68,61 @@ from lab_rehearsal.core import (  # noqa: E402
 )
 
 _TRACKED_DEMO_LEDGER = (REPO_DIR / "demo" / "memory" / "runs.jsonl").resolve()
+
+
+def _run_wire_deck_gate(
+    packet: Mapping[str, Any],
+    steps: Any,
+    spec: DeckSpec,
+    pipette_model: str | None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Evaluate the deck collision gate for a wire packet.
+
+    The layout comes from `packet["deck_layout"]` when a planner supplies one (so modules and
+    custom slots are honoured), otherwise it is derived from the same slot -> labware mapping
+    the compiled `autolab-wire/v1` protocol loads. Returns `(violations, hard_error)`; a layout
+    that cannot be resolved is a hard error so the packet is denied rather than silently ungated.
+    """
+    if not isinstance(steps, list) or not steps:
+        return [], None
+
+    raw_layout = packet.get("deck_layout")
+    try:
+        if isinstance(raw_layout, Mapping):
+            layout: Mapping[str, Any] = (
+                raw_layout
+                if "labware" in raw_layout
+                else layout_from_deck_mapping(
+                    raw_layout.get("deck", raw_layout),
+                    channels=int(raw_layout.get("channels", spec.channels)),
+                    robot=str(raw_layout.get("robot", "OT-2")),
+                )
+            )
+        elif raw_layout is not None:
+            return [], f"deck_layout must be a mapping, got {type(raw_layout).__name__}"
+        else:
+            resolved_model, _ = resolve_export_pipette_model(
+                steps, spec, pipette_model, wire_format=True
+            )
+            layout = layout_from_deck_mapping(
+                wire_deck_mapping(resolved_model),
+                channels=int(spec.channels),
+            )
+        violations = check_deck(steps, layout)
+    except (KeyError, TypeError, ValueError) as exc:
+        return [], f"deck layout could not be evaluated: {exc}"
+
+    return (
+        [
+            {
+                "step": int(v.get("step", 0)),
+                "rule": str(v.get("rule", "deck_conflict")),
+                "message": str(v.get("message", str(v))),
+            }
+            for v in violations
+        ],
+        None,
+    )
 
 
 def _parse_requested_volume_ul(packet: Mapping[str, Any]) -> tuple[bool, bool, float | None, Any]:
@@ -792,6 +855,13 @@ def process_packet(
         )
         nominal_rehearsal_vol = requested_volume_ul
 
+    # `travel_z` is a deck-gate motion annotation that the core step schema does not accept. The
+    # gate keeps the annotated steps; everything downstream (LabLean export, Lean case payload,
+    # hashing, rehearsal) sees the stripped list. With no `travel_z`, the list is unchanged.
+    gate_steps = steps_to_run if isinstance(steps_to_run, list) else []
+    if isinstance(steps_to_run, list):
+        steps_to_run = strip_motion_keys(steps_to_run)
+
     eff_fast_deny = (
         bool(out.get("fast_deny_known_failures", False))
         if fast_deny_known_failures is None
@@ -880,6 +950,20 @@ def process_packet(
         violations_list.append(
             {"step": 0, "rule": "lean_check_rejected", "message": lean_mismatch_err}
         )
+
+    # Deck collision / reachability gate. The layout mirrors the labware the compiled protocol
+    # loads, so a plan that is volume-safe but physically infeasible on the deck is denied here
+    # rather than being compiled and handed to hardware.
+    deck_violations, deck_gate_error = _run_wire_deck_gate(
+        packet, gate_steps, active_spec, pipette_model
+    )
+    if deck_gate_error is not None:
+        violations_list.append(
+            {"step": 0, "rule": "deck_conflict", "message": deck_gate_error}
+        )
+    violations_list.extend(deck_violations)
+    deck_approved = not deck_violations and deck_gate_error is None
+
     approved = bool(eval_res["approved"]) and not violations_list
 
     protocol_yaml_dict: dict[str, Any] | None = None
@@ -934,6 +1018,8 @@ def process_packet(
         "attribution_reconciled": attribution_reconciled,
         "tenths_grid_exact": tenths_grid_exact,
         "lean_verified": lean_verified,
+        "deck_approved": deck_approved,
+        "deck_rules_version": DECK_RULES_VERSION,
         "requested_volume_ul": requested_volume_ul,
         "rehearsed_volume_ul": rehearsed_volume_ul,
         "similar_runs": [
