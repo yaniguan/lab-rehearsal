@@ -375,3 +375,37 @@ def test_live_lean_436_transpiled_dsl_and_60_case_differential_parity() -> None:
             assert int(rl["slackS"]) == vp.preserved_slack_s
         else:
             assert rl["rule"] == vp.hazard_rule
+
+
+def test_extended_fuzzy_lexicon_v1_alignment() -> None:
+    from lab_rehearsal.fuzzy_lean_rehearsal import (
+        FRAGILITY_VISCOUS_GLYCEROL,
+        FRAGILITY_VISCOUS_GLYCEROL_MAX_SHEAR,
+        FUZZY_BRIEFLY_SPIN,
+        FUZZY_BRIEFLY_VORTEX,
+        FUZZY_DRY_ICE,
+        FUZZY_FREEZER_20,
+        FUZZY_QUICKLY_LAG,
+        FUZZY_ULTRA_LOW_80,
+        FUZZY_WARM,
+    )
+
+    assert (FUZZY_QUICKLY_LAG.supp_lo, FUZZY_QUICKLY_LAG.core_lo, FUZZY_QUICKLY_LAG.core_hi, FUZZY_QUICKLY_LAG.supp_hi) == (0, 5, 15, 30)
+    assert (FUZZY_BRIEFLY_SPIN.supp_lo, FUZZY_BRIEFLY_SPIN.core_lo, FUZZY_BRIEFLY_SPIN.core_hi, FUZZY_BRIEFLY_SPIN.supp_hi) == (2, 5, 10, 15)
+    assert (FUZZY_BRIEFLY_VORTEX.supp_lo, FUZZY_BRIEFLY_VORTEX.core_lo, FUZZY_BRIEFLY_VORTEX.core_hi, FUZZY_BRIEFLY_VORTEX.supp_hi) == (2, 5, 10, 20)
+    assert (FUZZY_DRY_ICE.supp_lo, FUZZY_DRY_ICE.core_lo, FUZZY_DRY_ICE.core_hi, FUZZY_DRY_ICE.supp_hi) == (-800, -790, -780, -760)
+    assert (FUZZY_FREEZER_20.supp_lo, FUZZY_FREEZER_20.core_lo, FUZZY_FREEZER_20.core_hi, FUZZY_FREEZER_20.supp_hi) == (-250, -220, -180, -150)
+    assert (FUZZY_ULTRA_LOW_80.supp_lo, FUZZY_ULTRA_LOW_80.core_lo, FUZZY_ULTRA_LOW_80.core_hi, FUZZY_ULTRA_LOW_80.supp_hi) == (-860, -820, -780, -700)
+    assert (FUZZY_WARM.supp_lo, FUZZY_WARM.core_lo, FUZZY_WARM.core_hi, FUZZY_WARM.supp_hi) == (300, 350, 420, 500)
+    assert FRAGILITY_VISCOUS_GLYCEROL == "viscousGlycerol"
+    assert FRAGILITY_VISCOUS_GLYCEROL_MAX_SHEAR == 900
+    for val in (
+        FUZZY_QUICKLY_LAG,
+        FUZZY_BRIEFLY_SPIN,
+        FUZZY_BRIEFLY_VORTEX,
+        FUZZY_DRY_ICE,
+        FUZZY_FREEZER_20,
+        FUZZY_ULTRA_LOW_80,
+        FUZZY_WARM,
+    ):
+        assert val.wf() is True
