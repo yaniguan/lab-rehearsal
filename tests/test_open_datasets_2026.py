@@ -37,8 +37,10 @@ from lab_rehearsal import (  # noqa: E402
     validate_protocol_schema,
     verify,
 )
+from eval_bioprobench_err import evaluate_err_records  # noqa: E402
+from lab_rehearsal.open_datasets import parse_procedural_sentences  # noqa: E402
 
-CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
+CJK_RE =re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 
 EXPECTED_NEW_2024_2026_DATASETS: dict[str, tuple[str, bool, bool, bool]] = {
     # id: (spdx_license, commercial_use_ok, redistribution_ok, eval_only)
@@ -555,3 +557,165 @@ def test_zero_cjk_characters_across_repository() -> None:
             text = path.read_text(encoding="utf-8")
             match = CJK_RE.search(text)
             assert match is None, f"found CJK character {match.group(0)!r} in {path}"
+
+
+# ---------------------------------------------------------------------------
+# Issue #49: BioProBench ERR converter field retention and scope-boundary report
+# ---------------------------------------------------------------------------
+
+
+def test_issue_49_macro_volume_clamp_no_longer_collapses_distinct_tube_volumes() -> None:
+    """A 2x macro-volume corruption must not convert to an identical step pair.
+
+    The old 1:50 tube scaling clamped into [20, 250] uL, mapping every volume above 12.5 mL onto
+    250 uL, so `50 mL -> 100 mL` produced byte-identical steps and the twin could never see it.
+    """
+    small = parse_procedural_sentences(["Add 50 mL of buffer to the flask."])
+    large = parse_procedural_sentences(["Add 100 mL of buffer to the flask."])
+
+    assert (small.steps, small.unmodelled_signature()) != (
+        large.steps,
+        large.unmodelled_signature(),
+    )
+    assert [u.field for u in small.unmodelled] == ["macro_volume"]
+    assert [u.field for u in large.unmodelled] == ["macro_volume"]
+    assert small.unmodelled[0].value == "50 mL"
+    assert large.unmodelled[0].value == "100 mL"
+    # Out-of-plate-range tube volumes must not manufacture a bogus clamped deck transfer.
+    assert small.steps == []
+    assert large.steps == []
+
+    # Volumes that do fit the plate after 1:50 scaling still convert to real deck steps.
+    in_range = parse_procedural_sentences(["Add 5 mL of buffer to the tube."])
+    assert [s["op"] for s in in_range.steps] == ["pick_up_tip", "aspirate", "dispense", "drop_tip"]
+    assert in_range.steps[1]["vol"] == pytest.approx(100.0)
+    assert in_range.unmodelled == []
+
+
+def test_issue_49_combined_transfer_and_thermal_hold_keeps_the_hold() -> None:
+    """`add ... and incubate at T for D` used to drop the hold, the field corruptions change."""
+    hot = parse_procedural_sentences(["Add 100 uL of substrate and incubate at 37 C for 30 min."])
+    cold = parse_procedural_sentences(["Add 100 uL of substrate and incubate at 25 C for 30 min."])
+
+    assert [s["op"] for s in hot.steps] == [
+        "pick_up_tip",
+        "aspirate",
+        "dispense",
+        "drop_tip",
+        "incubate",
+    ]
+    assert hot.steps[-1]["temp_c"] == pytest.approx(37.0)
+    assert hot.steps[-1]["duration_s"] == pytest.approx(1800.0)
+    assert cold.steps[-1]["temp_c"] == pytest.approx(25.0)
+    assert hot.steps != cold.steps
+
+    brief = parse_procedural_sentences(["Add 100 uL of substrate and incubate at 37 C for 5 min."])
+    assert brief.steps[-1]["duration_s"] == pytest.approx(300.0)
+    assert brief.steps != hot.steps
+
+
+def test_issue_49_unmodelled_bench_quantities_are_recorded_not_dropped() -> None:
+    """Fields the deck twin has no state for are emitted as explicit markers."""
+    parsed = parse_procedural_sentences(
+        [
+            "Maintain hESCs in a humidified incubator (37 C, 5%CO_2).",
+            "Add 100 uL of 200 mM L-glutamine to each well.",
+            "Dilute the ROCK inhibitor 1:1000 before use.",
+        ]
+    )
+    fields = {u.field for u in parsed.unmodelled}
+    assert {"gas_percent", "molarity", "dilution_ratio"} <= fields
+    for marker in parsed.unmodelled:
+        assert marker.reason
+        assert marker.sentence_index >= 0
+        assert marker.to_dict()["field"] == marker.field
+
+    # A ratio corruption changes the converted record even though no twin rule can check it.
+    other = parse_procedural_sentences(["Dilute the ROCK inhibitor 1:100 before use."])
+    only_ratio = parse_procedural_sentences(["Dilute the ROCK inhibitor 1:1000 before use."])
+    assert other.unmodelled_signature() != only_ratio.unmodelled_signature()
+
+
+def test_issue_49_non_deck_apparatus_does_not_emit_deck_transfers() -> None:
+    """Volumes quoted against a rotor, syringe or pedestal are not 96-well pipetting volumes."""
+    for sentence in (
+        "Centrifuge cells in resuspension medium at 1000 rpm for 5 minutes.",
+        "Load 2 uL of sample onto the lower pedestal and click Measure.",
+        "Start injecting biotinylated particles at a flow rate of 2.5 ul/min.",
+    ):
+        parsed = parse_procedural_sentences([sentence])
+        assert parsed.steps == [], sentence
+        assert any(u.field == "non_deck_operation" for u in parsed.unmodelled), sentence
+
+
+def test_issue_49_err_report_aggregates_paired_confusion_and_flips() -> None:
+    """`evaluate_err_records` must count paired flips and identical conversions per error type."""
+    records = [
+        # Corrupted overfill: corrupted BLOCKs, corrected PASSes -> right-direction flip.
+        {
+            "id": "R1",
+            "type": "parameter",
+            "is_correct": False,
+            "corrupted_text": "Add 450 uL of stop solution to each 96-well microplate well.",
+            "corrected_text": "Add 100 uL of stop solution to each 96-well microplate well.",
+        },
+        # Molarity-only corruption: identical steps, no twin rule can see it.
+        {
+            "id": "R2",
+            "type": "reagent",
+            "is_correct": False,
+            "corrupted_text": "Add 100 uL of 20 mM L-glutamine to each well.",
+            "corrected_text": "Add 100 uL of 200 mM L-glutamine to each well.",
+        },
+        {
+            "id": "R3",
+            "type": "correct",
+            "is_correct": True,
+            "corrupted_text": None,
+            "corrected_text": "Add 100 uL of buffer to each 96-well microplate well.",
+        },
+    ]
+    report = evaluate_err_records(records)
+
+    assert report["total_records"] == 3
+    assert report["subsets"]["clean"]["converted_records"] == 1
+    assert report["subsets"]["clean"]["twin_pass"] == 1
+    assert report["subsets"]["corrupted"]["converted_records"] == 2
+
+    param = report["per_error_type"]["parameter"]
+    assert param["paired_records"] == 1
+    assert param["right_direction_flips"] == 1
+    assert param["wrong_direction_flips"] == 0
+    assert param["identical_steps"] == 0
+    assert param["confusion"]["corrupted_BLOCK__corrected_PASS"] == 1
+
+    reagent = report["per_error_type"]["reagent"]
+    assert reagent["paired_records"] == 1
+    assert reagent["identical_steps"] == 1
+    assert reagent["right_direction_flips"] == 0
+    assert reagent["wrong_direction_flips"] == 0
+    assert reagent["unmodelled_fields"]["molarity"] == 1
+
+    det = report["paired_detection"]
+    assert det["right_direction_flips"] == 1
+    assert det["wrong_direction_flips"] == 0
+    assert det["net_detection"] == 1
+
+
+def test_issue_49_readme_err_numbers_match_committed_results_file() -> None:
+    """The README ERR scope-boundary table must be regenerated from `results/bioprobench_err.json`."""
+    results_path = REPO_ROOT / "results" / "bioprobench_err.json"
+    report = json.loads(results_path.read_text())
+    readme = (REPO_ROOT / "README.md").read_text()
+
+    det = report["paired_detection"]
+    corrupted = report["subsets"]["corrupted"]
+    clean = report["subsets"]["clean"]
+
+    # Headline paired-detection metric and both block rates must appear verbatim in the README.
+    assert f"{det['right_direction_flips']} right-direction" in readme
+    assert f"{det['wrong_direction_flips']} wrong-direction" in readme
+    assert f"{corrupted['twin_pass']}" in readme and f"{corrupted['twin_block']}" in readme
+    assert f"{clean['twin_pass']}" in readme and f"{clean['twin_block']}" in readme
+    assert f"{det['block_rate_corrupted'] * 100:.2f}%" in readme
+    assert f"{det['block_rate_clean'] * 100:.2f}%" in readme

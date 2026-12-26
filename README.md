@@ -60,10 +60,11 @@ lab-rehearsal/
 │   ├── Main.lean                         # Compiled CLI runner (`lab-rehearsal-check`) for `checkRehearsal`
 │   └── lakefile.toml                     # Lake package manifest building library & CLI checker
 ├── results/
+│   ├── bioprobench_err.json              # BioProBench ERR paired detection & scope boundary (#49)
 │   ├── deck_collision_suite.json         # Deck collision/reachability gate scores & latency (#44)
 │   ├── noise_profile_calibration.json    # Fitted pipetting noise profile, held-out W1 gates (#43)
 │   ├── r08_monte_carlo_squeeze.json      # R08 1,024-world batched Monte Carlo latency & risk receipt
-│   └── repair_env_reference.json         # Repair-environment reference & probe policies (#45)
+│   └── repair_env_reference.json         # Repair-environment reference & probe policies (#45, #50)
 ├── schema/
 │   ├── protocol.schema.json              # Strict JSON Schema for micro-step protocols
 │   └── run_record.schema.json            # Strict JSON Schema for episodic runs.jsonl records
@@ -72,6 +73,7 @@ lab-rehearsal/
 │   ├── bench_noise_profile.py            # Noise-profile fit, held-out gates & 1,024-world replay
 │   ├── bench_r08_monte_carlo_squeeze.py  # 1,024-world sequential vs vectorized SIMD/PyTorch benchmark
 │   ├── check_catalog.py                  # Automated SPDX license, eval_only & markdown URL validator
+│   ├── eval_bioprobench_err.py           # BioProBench ERR paired-detection evaluator (#49)
 │   ├── fetch_open_protocols.py           # Offline/online open-protocol converter & rehearsal runner
 │   ├── fetch_opentrons_fixtures.py       # Pinned SHA-256 fetcher & evaluator for 19 Opentrons fixtures
 │   └── eval_repair_env.py                # Repair benchmark runner (reference policies or --hf-model)
@@ -234,8 +236,11 @@ Example: three two-well ELISA-style protocols (20–30 min incubations, then a 2
 ## Deck Collision Gate, Fitted Noise Profiles, and Repair Environment
 
 - **Deck collision & reachability (`deck_collision.py`, #44)**: Slot-level AABB model of OT-2 / Flex decks (labware `x/y/zDimension`, module heights, Opentrons arc rule when a step omits `travel_z`, thermocycler / Heater-Shaker deck-conflict rules, 8-channel nozzle footprint). Adds deny reasons `no_collision`, `deck_reachable`, `deck_conflict`; `gated_batched_monte_carlo` skips Monte Carlo when the deck gate denies. `python scripts/bench_deck_collision.py` writes `results/deck_collision_suite.json`.
+- **The gate runs on both production approval paths (#48)**: `autolab_wire.process_packet` builds the gate layout from the same slot -> labware mapping the compiled `autolab-wire/v1` protocol loads (`layout_from_deck_mapping` + `wire_deck_mapping`), folds `deck_conflict` / `deck_reachable` / `no_collision` denials into the packet violations *before* the approval decision, and reports `deck_approved` plus `deck_rules_version` in `rehearsal`. A planner may override the layout with `packet["deck_layout"]` to declare modules, and a layout that cannot be resolved denies the packet rather than leaving it ungated. All 94 planted and mutation cases of `deck_collision_suite` get the same deck verdict through `process_packet` as through `check_deck`, and the gate costs `+0.069 ms` on the wire `p50` (`1.0514` -> `1.1208` ms). The CLI gains `--deck-layout PATH`, which gates `--monte-carlo` on both backends so a deck-infeasible plan gets no risk number.
 - **Fitted pipetting noise (`noise_calibration.py`, #43)**: Versioned `NoiseProfile` fitted from `(channel_id, commanded_uL, weighed_mg, seq)` balance logs, held-out 1-Wasserstein gates vs a mean-only baseline, and `to_mc_config()` for replaying the Monte Carlo suite as an explicit ablation (engine defaults unchanged). Ships a public synthetic fixture in `demo/calibration/`. `python scripts/bench_noise_profile.py` writes `results/noise_profile_calibration.json`.
-- **Repair environment (`repair_env.py`, #45)**: Broken protocol in, deny reasons as text plus a binary or partial-credit reward out, with intent checks on final well volumes and reagent fractions to catch trivial repairs. Mutation benchmark with held-out mutation types; `python scripts/eval_repair_env.py` runs CPU reference policies, `--hf-model <id>` runs an instruct model on a GPU node.
+- **Repair environment (`repair_env.py`, #45, #50)**: Broken protocol in, deny reasons as text plus a binary or partial-credit reward out, with intent checks on final well volumes and reagent fractions to catch trivial repairs. `python scripts/eval_repair_env.py` runs CPU reference policies and writes `results/repair_env_reference.json`; `--hf-model <id>` runs an instruct model (greedy plus `--seeds` sampled runs) on a GPU node.
+
+  The benchmark mutates 8 passing base protocols (serial dilution, a thermal variant, and 6 ELISA assay layouts) rather than the serial dilution alone, giving **105 tasks: 20 per mutation type** plus the 5 demo failure fixtures. Held-out types are `scale_volume`, `reorder_seal_thaw` and `demo_fixture`; `scale_volume` is held out because the greedy rule-based reference solves only `9 / 20` of it (it handles the independent ELISA wells but not the coupled serial-dilution volumes), so the test split is no longer easier than train. The reference reads the `intent:` feedback lines, so extra rounds now do real work: structured success goes `76 -> 94 / 105` from 1 to 3 rounds while reward hacks fall `24 -> 6`, with `mean_rounds_successful` `1.1915`. Held-out success at 5 rounds is `34 / 45` under structured deny reasons against `0 / 45` under generic `protocol invalid`, a gap of **`+0.7556` (95% CI `+0.6222` to `+0.8667`, paired bootstrap over 45 tasks)**. Episodes stop at the first success, so one 5-round run is recorded and the 1- and 3-round rates are derived from its prefixes instead of re-running each `k`.
 
 ## Open-Dataset Protocol Rehearsal (`2024`–`2026`)
 
@@ -278,15 +283,53 @@ python scripts/fetch_opentrons_fixtures.py
 | `8/simpleV8.json` | 4 | `PASS` | `none` | `p10_single` transfers 5 uL declared `waterId` (`sourcePlateId:A1 -> destPlateId:B1`) and drops tip |
 | `8/simpleV9CommandsV8.json` | 4 | `PASS` | `none` | `p10_single` transfers 5 uL declared `waterId` (`sourcePlateId:A1 -> destPlateId:B1`) and drops tip |
 
-### `BioProBench` `ERR` Evaluation (`ERR_test.json` — 1,200 Real Test Records)
+### `BioProBench` `ERR` Scope Boundary (`ERR_test.json` — 1,200 Real Test Records)
 
-Evaluating the full ICML 2026 `BioProBench` `ERR_test.json` split (`1,200` records: `602` `is_correct=true`, `598` `is_correct=false`, `eval_only=true` into gitignored `data/bioprobench/`) through `from_bioprobench(..., variant="candidate")` + `rehearse` + `verify` under default single-P300 (`20–300 uL`) 96-well plate geometry shows the physical scope boundary between robotic deck rehearsal and general bench biology:
+**`ERR` error correction is out of scope for the deck twin.** Regenerate with
+`python scripts/eval_bioprobench_err.py` (reads the gitignored, `eval_only=true` `CC-BY-NC-4.0`
+`data/bioprobench/ERR_test.json`); all numbers below come from `results/bioprobench_err.json`.
 
-| Subset | Records | Twin `PASS` | Twin `BLOCK` | Dominant Rules / Notes |
-|---|---:|---:|---:|---|
-| Corrupted (`is_correct=false`, `>= 1` extracted step) | 342 | 266 | 76 | `volume_in_range:78`, `enough_liquid:41`, `no_overfill:32`, `high_temp_requires_seal:3`, `incubate_temp_duration_bounds:1` (`4 / 342` paired `corrupted -> BLOCK` & `corrected -> PASS` flips) |
-| Clean (`is_correct=true`, `>= 1` extracted step) | 319 | 247 | 72 | `volume_in_range:98`, `enough_liquid:32`, `no_overfill:31` (micro-volumes `< 20 uL` or macro tube volumes `> 300 uL` outside single-P300 96-well bounds) |
-| Non-liquid / non-convertible bench steps | 539 | — | — | Centrifugation RCF, CO2 %, molarity, microscopy, and gel steps without pipetting/thermal ops |
+Running the full ICML 2026 `ERR_test.json` split (`1,200` records: `602` `is_correct=true`,
+`598` `is_correct=false`) through `from_bioprobench(..., variant="candidate")` + `rehearse` +
+`verify` under default single-P300 (`20–300 uL`) 96-well geometry gives **no error-detection
+signal**:
+
+| Subset | Converted | Twin `PASS` | Twin `BLOCK` | Block rate | Dominant rules |
+|---|---:|---:|---:|---:|---|
+| Corrupted (`is_correct=false`) | 257 | 200 | 57 | 22.18% | `volume_in_range:72`, `enough_liquid:31`, `no_overfill:20`, `high_temp_requires_seal:3`, `incubate_temp_duration_bounds:2` |
+| Clean (`is_correct=true`) | 269 | 206 | 63 | 23.42% | `volume_in_range:92`, `enough_liquid:28`, `no_overfill:27`, `incubate_temp_duration_bounds:4`, `high_temp_requires_seal:2` |
+| Non-convertible bench steps | 674 | — | — | — | Centrifugation RCF/rpm, gas phase, molarity, flow rate, and tube-scale volumes with no deck operation |
+
+The twin blocks clean records *slightly more often* than corrupted ones (23.42% vs 22.18%), so the
+raw `PASS`/`BLOCK` split measures how far a record's quantities sit outside the single-P300
+envelope, not whether it carries an injected error. The honest metric is **paired detection** over
+the 257 corrupted records that convert: **1 right-direction flip** (`corrupted -> BLOCK`,
+`corrected -> PASS`) against **5 wrong-direction flips**, i.e. a net detection of **-4**.
+
+Per error type, the twin verdict is largely invariant to the corruption:
+
+| Error type | Paired | Identical steps | Right flips | Wrong flips | Most common unmodelled fields |
+|---|---:|---:|---:|---:|---|
+| `parameter` | 69 | 42 | 1 | 4 | `molarity:25`, `solid_mass:6`, `gas_percent:5` |
+| `reagent` | 110 | 107 | 0 | 0 | `molarity:53`, `mass_concentration:20`, `solid_mass:19` |
+| `operation` | 78 | 51 | 0 | 1 | `molarity:6`, `centrifugal_force:5`, `rotation_speed:3` |
+
+`reagent` is the clearest case: its paired confusion is perfectly diagonal (`29` `BLOCK`/`BLOCK`
+plus `81` `PASS`/`PASS`), so the verdict never responds to a reagent corruption at all.
+
+**Why the converter was not extended further.** The parser now keeps the fields the twin can
+actually check — it no longer collapses tube volumes onto a `[20, 250] uL` clamp (which mapped
+`50 mL` and `100 mL` onto the same `250 uL` step), and it keeps the thermal hold of a combined
+`add ... and incubate at T for D` sentence. That cut identical-step `parameter` pairs from
+`71 / 105` to `42 / 69`. But every quantity an `ERR` corruption actually targets is one the deck
+twin holds no state for — molarity (`91` occurrences among dropped records), centrifugal force
+(`68`), tube-scale volume (`73`), gas phase, pH, optical density, cell count — and these are now
+emitted as explicit `unmodelled` markers rather than dropped silently. Where a corruption does
+touch a modelled field, it is usually on non-deck apparatus: all 5 wrong-direction flips are cases
+where the **corrected** text is outside the twin's hardware envelope (`15 uL` and `20 uL` below the
+P300 minimum, a `-20 C` freezer hold, `100 C` tube heating), so the twin rejects correct biology.
+Closing that gap would mean widening the twin past the deck hardware it exists to model, so per the
+issue #49 kill criterion the converter work stopped here and `ERR` is documented as out of scope.
 
 ## Datasets
 

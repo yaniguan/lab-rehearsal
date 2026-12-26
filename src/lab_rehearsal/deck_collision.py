@@ -606,6 +606,72 @@ def strip_motion_keys(steps: Sequence[Any]) -> list[Any]:
     ]
 
 
+_CATEGORY_TO_LOC_ID: dict[str, str] = {
+    "tipRack": "tiprack",
+    "reservoir": "res",
+    "wellPlate": "plate",
+    "tubeRack": "tubes",
+    "trash": "trash",
+}
+
+
+def layout_from_deck_mapping(
+    deck: Mapping[str, Any],
+    *,
+    channels: int = 1,
+    robot: str = "OT-2",
+) -> dict[str, Any]:
+    """Build a `check_deck` layout from a compiled slot -> labware deck mapping.
+
+    Accepts the `autolab-wire/v1` form (`{"3": {"load_name": ...}}`), the stepbot form
+    (`{"plate": {"labware": ..., "slot": 3}}`) and bare load-name strings. Labware ids are
+    derived from the Opentrons labware category so step locations such as `plate:A1` and `res:1`
+    resolve, and any `module` key is preserved so the thermocycler and Heater-Shaker conflict
+    rules apply.
+    """
+    labware: dict[str, dict[str, Any]] = {}
+    tip_labware: str | None = None
+
+    for raw_slot, raw_entry in deck.items():
+        if isinstance(raw_entry, str):
+            entry: dict[str, Any] = {"load_name": raw_entry}
+        elif isinstance(raw_entry, Mapping):
+            entry = dict(raw_entry)
+        else:
+            continue
+
+        # The stepbot dialect names labware under `labware` and carries its own `slot`.
+        load_name = entry.pop("labware", None) or entry.get("load_name")
+        slot = str(entry.pop("slot", raw_slot))
+        if load_name is None and "definition" not in entry:
+            continue
+        if load_name is not None:
+            entry["load_name"] = str(load_name)
+
+        geom = _resolve_labware_geometry(entry)
+        base_id = _CATEGORY_TO_LOC_ID.get(geom.category, "labware")
+        lw_id = base_id
+        suffix = 2
+        while lw_id in labware:
+            lw_id = f"{base_id}{suffix}"
+            suffix += 1
+
+        placed = {k: v for k, v in entry.items() if k in ("load_name", "definition", "module")}
+        placed["slot"] = slot
+        labware[lw_id] = placed
+        if geom.category == "tipRack" and tip_labware is None:
+            tip_labware = lw_id
+
+    layout: dict[str, Any] = {
+        "robot": str(robot),
+        "channels": int(channels),
+        "labware": labware,
+    }
+    if tip_labware is not None:
+        layout["tip_labware"] = tip_labware
+    return layout
+
+
 def rehearse_with_deck_gate(
     steps: Sequence[Any],
     layout: Mapping[str, Any],

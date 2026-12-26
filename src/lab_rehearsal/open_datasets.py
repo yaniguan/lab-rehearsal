@@ -13,6 +13,7 @@ calibrated `DeckSpec` configurations for 96-well digital-twin dry-run rehearsal:
 from __future__ import annotations
 
 import ast
+from dataclasses import dataclass, field as dc_field
 import json
 from pathlib import Path
 import re
@@ -43,6 +44,162 @@ _DUR_RE = re.compile(
     r"(\d+(?:\.\d+)?)\s*(seconds?|secs?|s|minutes?|mins?|min|hours?|hrs?|hr|h)\b",
     re.IGNORECASE,
 )
+
+# Procedural fields that natural-language bench protocols carry but a 96-well liquid-handling
+# deck twin has no state for. They are recorded verbatim as `unmodelled` markers instead of
+# being dropped silently, so a converted record shows exactly which quantities went unchecked.
+_UNMODELLED_FIELD_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
+    (
+        "centrifugal_force",
+        re.compile(r"(\d[\d,\.]*)\s*(?:×|x)\s*g\b", re.IGNORECASE),
+        "deck twin has no centrifuge rotor model",
+    ),
+    (
+        "rotation_speed",
+        re.compile(r"(\d[\d,\.]*)\s*rpm\b", re.IGNORECASE),
+        "deck twin has no centrifuge rotor model",
+    ),
+    (
+        "gas_percent",
+        re.compile(r"(\d+(?:\.\d+)?)\s*%\s*(?:CO|C0|O)[\s_]*\d", re.IGNORECASE),
+        "deck twin has no incubator gas-phase model",
+    ),
+    (
+        "dilution_ratio",
+        re.compile(r"\b1\s*:\s*(\d[\d,]*)\b"),
+        "deck twin tracks absolute volumes, not stock dilution ratios",
+    ),
+    (
+        "molarity",
+        re.compile(r"(\d+(?:\.\d+)?)\s*(?:m|µ|μ|u|n)?M\b"),
+        "deck twin tracks volumes and diluent identity, not molar concentration",
+    ),
+    (
+        "mass_concentration",
+        re.compile(
+            r"(\d+(?:\.\d+)?)\s*(?:mg|µg|μg|ug|ng)\s*/\s*(?:mL|ml|L|µL|μL|uL)",
+            re.IGNORECASE,
+        ),
+        "deck twin tracks volumes and diluent identity, not mass concentration",
+    ),
+    (
+        "activity_concentration",
+        re.compile(r"(\d+(?:\.\d+)?)\s*IU\s*/\s*(?:mL|ml|L)", re.IGNORECASE),
+        "deck twin has no enzyme activity model",
+    ),
+    (
+        "optical_density",
+        re.compile(r"OD[\s_]*(?:600|260|280)\s*[=:]?\s*(\d+(?:\.\d+)?)", re.IGNORECASE),
+        "deck twin has no turbidity or absorbance model",
+    ),
+    (
+        "cell_count",
+        re.compile(
+            r"(\d[\d,\.]*(?:\s*×\s*10\^?\d+)?)\s*cells?\s*(?:/|per\b)", re.IGNORECASE
+        ),
+        "deck twin has no cell-density model",
+    ),
+    (
+        "solid_mass",
+        re.compile(r"(\d+(?:\.\d+)?)\s*(?:mg|µg|μg|ug|ng|kg)\b(?!\s*/)", re.IGNORECASE),
+        "deck twin has no solid dispensing model",
+    ),
+    (
+        "flow_rate",
+        re.compile(
+            r"(\d+(?:\.\d+)?)\s*(?:mL|ml|µL|μL|uL|ul)\s*/\s*(?:min|s|h)\b", re.IGNORECASE
+        ),
+        "deck twin has no continuous-flow model",
+    ),
+    (
+        "ph",
+        re.compile(r"\bpH\s*[=:]?\s*(\d+(?:\.\d+)?)", re.IGNORECASE),
+        "deck twin has no pH model",
+    ),
+)
+
+# Apparatus that is not the liquid-handling deck. A volume quoted against one of these is not a
+# 96-well pipetting volume, so emitting a deck transfer for it manufactures false verdicts.
+_NON_DECK_APPARATUS_RE = re.compile(
+    r"\b(?:centrifuge|centrifuged|centrifugation|spin\s+down|pedestal|nanodrop|spectrophotomet\w*|"
+    r"cuvette|syringe|cannula|needle|inject\w*|flow\s+rate|flash-?freeze|liquid\s+nitrogen|"
+    r"anesthetiz\w*|anaesthetiz\w*|intraperitoneal|electroporat\w*|sonicat\w*|autoclav\w*|"
+    r"microscop\w*|gel\s+electrophoresis|chromatograph\w*)\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class UnmodelledField:
+    """A quantity parsed out of a procedural sentence that the deck twin cannot check."""
+
+    sentence_index: int
+    field: str
+    value: str
+    reason: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "sentence_index": int(self.sentence_index),
+            "field": str(self.field),
+            "value": str(self.value),
+            "reason": str(self.reason),
+        }
+
+
+@dataclass(frozen=True)
+class ParsedProcedure:
+    """Converter output: twin micro-steps plus the explicitly unmodelled bench quantities."""
+
+    steps: list[dict[str, Any]]
+    spec: DeckSpec
+    unmodelled: list[UnmodelledField] = dc_field(default_factory=list)
+
+    def unmodelled_signature(self) -> tuple[tuple[str, str], ...]:
+        """Order-stable (field, value) signature used to compare converted twin records."""
+        return tuple(sorted((u.field, u.value) for u in self.unmodelled))
+
+
+_THERMAL_VERB_RE = re.compile(r"\b(?:incubate|maintain|denature|heat|anneal|hold)\b")
+
+
+def _sentence_temp_c(sentence: str, lower: str) -> float:
+    """Resolve the hold temperature of a thermal sentence, falling back to named bench defaults."""
+    m_t = _TEMP_RE.search(sentence)
+    if m_t:
+        return float(m_t.group(1))
+    if "room temperature" in lower or "rt" in lower.split():
+        return 25.0
+    if "ice" in lower:
+        return 4.0
+    return 37.0
+
+
+def _macro_volume_marker(sentence_index: int, sentence: str) -> UnmodelledField:
+    """Marker for a tube-scale volume that does not fit the 96-well plate at any fixed scale."""
+    m = _VOL_RE.search(sentence)
+    return UnmodelledField(
+        sentence_index=sentence_index,
+        field="macro_volume",
+        value=m.group(0).strip() if m else sentence,
+        reason="volume is outside the 96-well plate working range at the 1:50 tube scale factor",
+    )
+
+
+def _scan_unmodelled_fields(sentence_index: int, sentence: str) -> list[UnmodelledField]:
+    """Record every bench quantity in `sentence` that has no counterpart in the deck twin state."""
+    found: list[UnmodelledField] = []
+    for name, pattern, reason in _UNMODELLED_FIELD_PATTERNS:
+        for m in pattern.finditer(sentence):
+            found.append(
+                UnmodelledField(
+                    sentence_index=sentence_index,
+                    field=name,
+                    value=m.group(0).strip(),
+                    reason=reason,
+                )
+            )
+    return found
 
 
 # ---------------------------------------------------------------------------
@@ -1338,12 +1495,18 @@ def from_finebio_trace(
 # ---------------------------------------------------------------------------
 
 
-def _parse_procedural_sentences(
+def parse_procedural_sentences(
     sentences: Sequence[str],
     *,
     scale_macro_volumes: bool = True,
-) -> tuple[list[dict[str, Any]], DeckSpec]:
-    """Lower natural-language wet-lab procedural sentences into deterministic twin micro-steps."""
+) -> ParsedProcedure:
+    """Lower natural-language wet-lab procedural sentences into deterministic twin micro-steps.
+
+    Returns both the twin micro-steps and the `unmodelled` bench quantities (centrifugal force,
+    molarity, gas phase, dilution ratio, ...) that the 96-well deck twin carries no state for.
+    Recording them explicitly keeps a converted record honest about what went unchecked instead
+    of silently dropping the very field an error-correction corruption changed.
+    """
     joined_lower = " ".join(sentences).lower()
     has_thaw_anywhere = bool(re.search(r"\bthaw(?:ed|ing)?\b", joined_lower))
 
@@ -1356,11 +1519,13 @@ def _parse_procedural_sentences(
     }
 
     steps: list[dict[str, Any]] = []
+    unmodelled: list[UnmodelledField] = []
     vols_seen: list[float] = []
     filled_wells: set[str] = set()
     well_vol_a1 = 0.0
 
-    def normalize_sentence_vol(raw_text: str, default_ul: float = 100.0) -> float:
+    def normalize_sentence_vol(raw_text: str, default_ul: float = 100.0) -> float | None:
+        """Volume in uL for a plate-scale step, or `None` when it is not plate-scale at all."""
         m = _VOL_RE.search(raw_text)
         if not m:
             return default_ul
@@ -1371,14 +1536,34 @@ def _parse_procedural_sentences(
         # Preserve 96-well overfill defects (301..999 uL in uL units) so ERR catches `no_overfill`,
         # while scaling multi-mL 15 mL centrifuge-tube steps at 1:50 onto a 300 uL 96-well plate.
         if scale_macro_volumes and unit == "ml" and val > 300.0:
-            val = max(20.0, min(250.0, round(val / 50.0, 1)))
+            scaled = round(val / 50.0, 1)
+            # Clamping instead of rejecting used to map every volume above 12.5 mL onto 250 uL and
+            # every volume below 1 mL onto 20 uL, so a 10x corruption such as 50 mL -> 100 mL
+            # converted to an identical step pair. Out-of-range tube volumes are not plate-scale.
+            if scaled < 20.0 or scaled > 250.0:
+                return None
+            val = scaled
         return round(val, 1)
 
-    for raw_s in sentences:
+    for sentence_index, raw_s in enumerate(sentences):
         s = raw_s.strip()
         if not s:
             continue
         lc = s.lower()
+        unmodelled.extend(_scan_unmodelled_fields(sentence_index, s))
+
+        # Quantities quoted against non-deck apparatus (rotor, syringe, pedestal, flow cell) are
+        # not 96-well pipetting volumes; emitting a deck transfer for them invents a verdict.
+        if _NON_DECK_APPARATUS_RE.search(s):
+            unmodelled.append(
+                UnmodelledField(
+                    sentence_index=sentence_index,
+                    field="non_deck_operation",
+                    value=s,
+                    reason="operation is performed on apparatus outside the liquid-handling deck",
+                )
+            )
+            continue
 
         # Explicit thaw step
         if re.match(r"^(?:slowly\s+|gently\s+)?thaw\b", lc) or "thaw frozen" in lc:
@@ -1395,7 +1580,11 @@ def _parse_procedural_sentences(
             if well_vol_a1 >= 40.0:
                 vol = round(well_vol_a1 - 20.0, 1)
             else:
-                vol = normalize_sentence_vol(s, default_ul=60.0)
+                maybe_vol = normalize_sentence_vol(s, default_ul=60.0)
+                if maybe_vol is None:
+                    unmodelled.append(_macro_volume_marker(sentence_index, s))
+                    continue
+                vol = maybe_vol
             vols_seen.append(vol)
             steps.append({"op": "pick_up_tip"})
             steps.append({"op": "aspirate", "loc": "plate:A1", "vol": vol})
@@ -1404,6 +1593,9 @@ def _parse_procedural_sentences(
             well_vol_a1 = max(0.0, round(well_vol_a1 - vol, 1))
             if "resuspend" in lc:
                 r_vol = normalize_sentence_vol(lc.split("resuspend", 1)[1], default_ul=60.0)
+                if r_vol is None:
+                    unmodelled.append(_macro_volume_marker(sentence_index, s))
+                    continue
                 vols_seen.append(r_vol)
                 steps.append({"op": "pick_up_tip"})
                 steps.append({"op": "aspirate", "loc": "res:3", "vol": r_vol})
@@ -1426,6 +1618,9 @@ def _parse_procedural_sentences(
         # Wash step
         if re.match(r"^wash\b", lc):
             vol = normalize_sentence_vol(s, default_ul=100.0)
+            if vol is None:
+                unmodelled.append(_macro_volume_marker(sentence_index, s))
+                continue
             vols_seen.append(vol)
             steps.append({"op": "pick_up_tip"})
             steps.append({"op": "aspirate", "loc": "res:1", "vol": vol})
@@ -1439,25 +1634,15 @@ def _parse_procedural_sentences(
             continue
 
         # Pure incubation / maintenance / thermal hold step
-        if re.search(r"\b(?:incubate|maintain|denature|heat|anneal)\b", lc) and not re.search(
+        if _THERMAL_VERB_RE.search(lc) and not re.search(
             r"\b(?:add|transfer|pipette|dispense)\b", lc
         ):
-            m_t = _TEMP_RE.search(s)
-            if m_t:
-                temp_c = float(m_t.group(1))
-            elif "room temperature" in lc or "rt" in lc.split():
-                temp_c = 25.0
-            elif "ice" in lc:
-                temp_c = 4.0
-            else:
-                temp_c = 37.0
-            dur_s = _parse_duration_s_text(s, default_s=300.0)
             steps.append(
                 {
                     "op": "incubate",
                     "loc": "plate:A1",
-                    "temp_c": temp_c,
-                    "duration_s": dur_s,
+                    "temp_c": _sentence_temp_c(s, lc),
+                    "duration_s": _parse_duration_s_text(s, default_s=300.0),
                 }
             )
             continue
@@ -1465,6 +1650,9 @@ def _parse_procedural_sentences(
         # Reagent / sample / stop-solution addition or transfer
         if re.search(r"\b(?:add|transfer|pipette|dispense|aliquot|seed|plate|stop|prepare)\b", lc) or _VOL_RE.search(s):
             vol = normalize_sentence_vol(s, default_ul=100.0)
+            if vol is None:
+                unmodelled.append(_macro_volume_marker(sentence_index, s))
+                continue
             if "final volume of" in lc and vol > well_vol_a1 + 20.0:
                 vol = round(vol - well_vol_a1, 1)
             vols_seen.append(vol)
@@ -1491,8 +1679,18 @@ def _parse_procedural_sentences(
             filled_wells.add("plate:A1")
             well_vol_a1 = round(well_vol_a1 + vol, 1)
 
-    if not steps:
-        raise ValueError("BioProBench/ProtocolQA record yielded zero convertible steps")
+            # A sentence that both adds reagent and states a thermal hold ("add 100 uL and
+            # incubate at 37 C for 30 min") used to drop the hold entirely, which is exactly the
+            # field a parameter corruption changes. Emit the hold as its own twin step.
+            if _THERMAL_VERB_RE.search(lc) and (_TEMP_RE.search(s) or _DUR_RE.search(s)):
+                steps.append(
+                    {
+                        "op": "incubate",
+                        "loc": "plate:A1",
+                        "temp_c": _sentence_temp_c(s, lc),
+                        "duration_s": _parse_duration_s_text(s, default_s=300.0),
+                    }
+                )
 
     # Keep standard P300 [20, 300] bounds unless valid micro-volumes exist without sub-min corruption
     pip_min, pip_max = 20.0, 300.0
@@ -1502,16 +1700,28 @@ def _parse_procedural_sentences(
         start=start_map,
         frozen_locs=frozenset(frozen_locs),
     )
-    return steps, spec
+    return ParsedProcedure(steps=steps, spec=spec, unmodelled=unmodelled)
 
 
-def from_bioprobench(
+def _parse_procedural_sentences(
+    sentences: Sequence[str],
+    *,
+    scale_macro_volumes: bool = True,
+) -> tuple[list[dict[str, Any]], DeckSpec]:
+    """Backwards-compatible `(steps, spec)` view of :func:`parse_procedural_sentences`."""
+    parsed = parse_procedural_sentences(sentences, scale_macro_volumes=scale_macro_volumes)
+    if not parsed.steps:
+        raise ValueError("BioProBench/ProtocolQA record yielded zero convertible steps")
+    return parsed.steps, parsed.spec
+
+
+def from_bioprobench_parsed(
     record: Mapping[str, Any],
     *,
     variant: str = "correct",
     scale_macro_volumes: bool = True,
-) -> tuple[list[dict[str, Any]], DeckSpec]:
-    """Convert BioProBench (`ORD` / `ERR` / `GEN`) or `LAB-Bench` `ProtocolQA` records into twin steps.
+) -> ParsedProcedure:
+    """Convert a BioProBench / `ProtocolQA` record, keeping the `unmodelled` field markers.
 
     Parameters
     ----------
@@ -1532,7 +1742,7 @@ def from_bioprobench(
         raw_list = record.get(key)
         if not isinstance(raw_list, Sequence) or isinstance(raw_list, (str, bytes)):
             raise ValueError(f"BioProBench ORD record missing list {key!r}")
-        return _parse_procedural_sentences(
+        return parse_procedural_sentences(
             [str(x) for x in raw_list], scale_macro_volumes=scale_macro_volumes
         )
 
@@ -1551,21 +1761,41 @@ def from_bioprobench(
         if prior and any(k in prior.lower() for k in ("thaw", "seal", "add", "wash")):
             sentences.append(prior)
         sentences.extend(part.strip() for part in re.split(r"(?<=[.;])\s+|\n+", body) if part.strip())
-        return _parse_procedural_sentences(sentences, scale_macro_volumes=scale_macro_volumes)
+        return parse_procedural_sentences(sentences, scale_macro_volumes=scale_macro_volumes)
 
     # Case 3: ProtocolQA / GEN (`protocol` or `steps` list/text)
     raw_proto = record.get("protocol", record.get("steps"))
     if isinstance(raw_proto, str):
         lines = [ln.strip() for ln in raw_proto.splitlines() if ln.strip()]
-        return _parse_procedural_sentences(lines, scale_macro_volumes=scale_macro_volumes)
+        return parse_procedural_sentences(lines, scale_macro_volumes=scale_macro_volumes)
     if isinstance(raw_proto, Sequence) and not isinstance(raw_proto, (str, bytes)):
         if raw_proto and isinstance(raw_proto[0], Mapping):
-            return from_bioplanner(raw_proto)
-        return _parse_procedural_sentences(
+            bp_steps, bp_spec = from_bioplanner(raw_proto)
+            return ParsedProcedure(steps=bp_steps, spec=bp_spec)
+        return parse_procedural_sentences(
             [str(x) for x in raw_proto], scale_macro_volumes=scale_macro_volumes
         )
 
     raise ValueError("unrecognized BioProBench / ProtocolQA record structure")
+
+
+def from_bioprobench(
+    record: Mapping[str, Any],
+    *,
+    variant: str = "correct",
+    scale_macro_volumes: bool = True,
+) -> tuple[list[dict[str, Any]], DeckSpec]:
+    """Convert BioProBench (`ORD` / `ERR` / `GEN`) or `LAB-Bench` `ProtocolQA` records into twin steps.
+
+    See :func:`from_bioprobench_parsed` for the variant that also reports the bench quantities
+    the deck twin cannot check.
+    """
+    parsed = from_bioprobench_parsed(
+        record, variant=variant, scale_macro_volumes=scale_macro_volumes
+    )
+    if not parsed.steps:
+        raise ValueError("BioProBench/ProtocolQA record yielded zero convertible steps")
+    return parsed.steps, parsed.spec
 
 
 # ---------------------------------------------------------------------------
